@@ -98,6 +98,7 @@ from modelreplay.ui import (
     render_generalization_chart_note,
     render_page_header,
     render_residual_analysis_note,
+    render_saved_run_metrics,
     render_section_title,
     summarize_dataset_split,
     svg_icon,
@@ -2091,12 +2092,7 @@ def _page_experiment_history(theme: str) -> None:
     selected_id = st.selectbox("Select Run ID", run_ids)
     chosen = next(r for r in filtered if r["run_id"] == selected_id)
 
-    cs = chosen["summary"]
-    ic1, ic2, ic3, ic4 = st.columns(4)
-    ic1.metric("Scenario", cs["scenario"])
-    ic2.metric("Outcome", cs["recommendation_outcome"])
-    ic3.metric("Clean -> Corrupted MAE", f"{cs['clean_mae']:.2f} -> {cs['corrupted_mae']:.2f}" if cs["clean_mae"] is not None else "Unlabelled")
-    ic4.metric("Recovery %", f"{cs['recovery_pct']:.1f}%" if cs["recovery_pct"] is not None else "N/A")
+    render_saved_run_metrics(chosen)
 
     c1, c2 = st.columns(2)
     with c1:

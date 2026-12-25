@@ -1496,6 +1496,99 @@ div[data-testid="stProgress"] > div > div > div > div {{
     margin-bottom: 1rem;
 }}
 
+/* Inspect Saved Run Report responsive metric cards */
+.mr-report-grid {{
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+    gap: 0.85rem;
+    margin: 0.55rem 0 1.05rem 0;
+}}
+
+.mr-report-card {{
+    min-width: 0;
+    background-color: var(--mr-surface);
+    border: 1px solid var(--mr-border);
+    border-top: 3px solid var(--mr-accent);
+    border-radius: 0.6rem;
+    padding: 0.95rem 1.05rem;
+    box-shadow: var(--mr-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}}
+
+.mr-report-card-ok {{ border-top-color: var(--mr-ok); }}
+.mr-report-card-warn {{ border-top-color: var(--mr-warn); }}
+.mr-report-card-err {{ border-top-color: var(--mr-danger); }}
+.mr-report-card-info {{ border-top-color: var(--mr-info); }}
+
+.mr-report-value {{
+    font-size: clamp(1.02rem, 1.25vw, 1.28rem);
+    font-weight: 700;
+    color: var(--mr-text);
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+    font-variant-numeric: tabular-nums;
+}}
+
+.mr-report-outcome-wrap {{
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}}
+
+.mr-report-outcome-wrap .mr-status-pill {{
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.35;
+    padding: 0.28rem 0.65rem;
+    font-size: clamp(0.84rem, 1.0vw, 0.96rem);
+    border-radius: 0.5rem;
+}}
+
+.mr-report-mae-rows {{
+    display: flex;
+    flex-direction: column;
+    gap: 0.34rem;
+}}
+
+.mr-report-mae-row {{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.55rem;
+    padding: 0.28rem 0.52rem;
+    background-color: var(--mr-surface-alt);
+    border: 1px solid var(--mr-border);
+    border-radius: 0.42rem;
+}}
+
+.mr-report-mae-tag {{
+    font-size: 0.77rem;
+    font-weight: 600;
+    color: var(--mr-text-secondary);
+    white-space: nowrap;
+}}
+
+.mr-report-mae-val {{
+    font-size: clamp(0.95rem, 1.15vw, 1.14rem);
+    font-weight: 700;
+    color: var(--mr-text);
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}}
+
+@media (max-width: 760px) {{
+    .mr-report-grid {{
+        grid-template-columns: 1fr;
+    }}
+}}
+
 div[data-testid="stElementContainer"]:has(iframe[title="csv-picker-helper"]),
 div[data-testid="stElementContainer"]:has(iframe[title="session-cookie-helper"]) {{
     display: none !important;
@@ -1663,6 +1756,153 @@ def render_dataset_detail_summary(
         ),
         unsafe_allow_html=True,
     )
+
+
+_SAVED_SCENARIO_LABELS: dict[str, str] = {
+    "clean": "Clean (No Incident)",
+    "missing_values": "Missing Values",
+    "unit_mismatch": "Unit Mismatch",
+    "numeric_spikes": "Numeric Spikes",
+}
+
+_SAVED_OUTCOME_DETAILS: dict[str, tuple[str, str, str, str]] = {
+    "recommended_recovery": (
+        "Recommended Recovery",
+        "mr-pill-ok",
+        "mr-report-card-ok",
+        "Verified repair safely improved model error.",
+    ),
+    "no_repair_needed": (
+        "No Repair Needed",
+        "mr-pill-info",
+        "mr-report-card-info",
+        "Clean or minor drift within tolerance; no repair required.",
+    ),
+    "manual_review_required": (
+        "Manual Review Required",
+        "mr-pill-warn",
+        "mr-report-card-warn",
+        "Human inspection required before applying a fix.",
+    ),
+    "rejected_harmful_or_no_gain": (
+        "Rejected (Harmful or No Gain)",
+        "mr-pill-err",
+        "mr-report-card-err",
+        "Tested repair candidates did not safely improve error.",
+    ),
+    "unlabelled_diagnostics_only": (
+        "Unlabelled Diagnostics Only",
+        "mr-pill-info",
+        "mr-report-card-info",
+        "Ground-truth target missing; ran diagnostics only.",
+    ),
+}
+
+
+def build_saved_run_metrics_html(run_record: dict[str, Any]) -> str:
+    """Build responsive, non-truncating HTML metric cards for Inspect Saved Run Report."""
+    cs = run_record.get("summary") or {}
+
+    raw_scenario = str(cs.get("scenario") or "unknown").strip()
+    scenario_label = _SAVED_SCENARIO_LABELS.get(
+        raw_scenario,
+        raw_scenario.replace("_", " ").strip().title() or "Unknown",
+    )
+    target_feature = cs.get("target_feature")
+    severity_label = str(cs.get("severity_label") or "").strip()
+    split_name = str(run_record.get("evaluation_split") or "").strip()
+    seed_val = run_record.get("seed")
+
+    scenario_meta_parts: list[str] = []
+    if target_feature:
+        scenario_meta_parts.append(f"Feature: <code>{html.escape(str(target_feature))}</code>")
+    if severity_label:
+        scenario_meta_parts.append(f"Severity: <strong>{html.escape(severity_label)}</strong>")
+    if not scenario_meta_parts and split_name:
+        scenario_meta_parts.append(f"Split: <strong>{html.escape(split_name)}</strong>")
+    if seed_val is not None:
+        scenario_meta_parts.append(f"Seed: <strong>{html.escape(str(seed_val))}</strong>")
+    scenario_desc = " · ".join(scenario_meta_parts) or "Simulated incident configuration."
+
+    raw_outcome = str(cs.get("recommendation_outcome") or "unknown").strip()
+    outcome_label, pill_cls, card_accent_cls, outcome_note = _SAVED_OUTCOME_DETAILS.get(
+        raw_outcome,
+        (
+            raw_outcome.replace("_", " ").strip().title() or "Unknown",
+            "mr-pill-info",
+            "mr-report-card-info",
+            "Saved evaluation recommendation status.",
+        ),
+    )
+    rec_id = cs.get("recommended_candidate_id")
+    if rec_id and str(rec_id) not in ("no_repair_needed", "manual_review_required"):
+        outcome_desc = f"{outcome_note} Candidate: <code>{html.escape(str(rec_id))}</code>."
+    else:
+        outcome_desc = outcome_note
+
+    clean_mae = cs.get("clean_mae")
+    corrupted_mae = cs.get("corrupted_mae")
+    if clean_mae is not None and corrupted_mae is not None:
+        clean_val = float(clean_mae)
+        corrupted_val = float(corrupted_mae)
+        delta_val = corrupted_val - clean_val
+        mae_body_html = (
+            '<div class="mr-report-mae-rows">'
+            '<div class="mr-report-mae-row">'
+            '<span class="mr-report-mae-tag">Clean MAE</span>'
+            f'<span class="mr-report-mae-val">{clean_val:,.2f}</span>'
+            "</div>"
+            '<div class="mr-report-mae-row">'
+            '<span class="mr-report-mae-tag">Corrupted MAE</span>'
+            f'<span class="mr-report-mae-val">{corrupted_val:,.2f}</span>'
+            "</div>"
+            "</div>"
+        )
+        mae_desc = f"Incident impact: <strong>{delta_val:+,.2f}</strong> MAE change."
+    else:
+        mae_body_html = '<div class="mr-report-value">Unlabelled</div>'
+        mae_desc = "Ground-truth target labels were not included in this saved batch."
+
+    recovery_pct = cs.get("recovery_pct")
+    repaired_mae = cs.get("repaired_mae")
+    if recovery_pct is not None:
+        rec_val_html = f'<div class="mr-report-value">{float(recovery_pct):,.1f}%</div>'
+        if repaired_mae is not None:
+            rec_desc = f"Repaired MAE: <strong>{float(repaired_mae):,.2f}</strong> on the held-out batch."
+        else:
+            rec_desc = "Share of incident error recovered toward the clean baseline."
+    else:
+        rec_val_html = '<div class="mr-report-value">N/A</div>'
+        rec_desc = "No recovery percentage applies for unlabelled or unrepaired runs."
+
+    cards_html = (
+        '<div class="mr-report-card">'
+        '<div class="mr-bm-label">Scenario</div>'
+        f'<div class="mr-report-value">{html.escape(scenario_label)}</div>'
+        f'<p class="mr-bm-desc">{scenario_desc}</p>'
+        "</div>"
+        f'<div class="mr-report-card {card_accent_cls}">'
+        '<div class="mr-bm-label">Outcome</div>'
+        f'<div class="mr-report-outcome-wrap"><span class="mr-status-pill {pill_cls}">{html.escape(outcome_label)}</span></div>'
+        f'<p class="mr-bm-desc">{outcome_desc}</p>'
+        "</div>"
+        '<div class="mr-report-card">'
+        '<div class="mr-bm-label">Clean → Corrupted MAE</div>'
+        f"{mae_body_html}"
+        f'<p class="mr-bm-desc">{mae_desc}</p>'
+        "</div>"
+        '<div class="mr-report-card">'
+        '<div class="mr-bm-label">Recovery %</div>'
+        f"{rec_val_html}"
+        f'<p class="mr-bm-desc">{rec_desc}</p>'
+        "</div>"
+    )
+    return f'<div class="mr-report-grid">{cards_html}</div>'
+
+
+def render_saved_run_metrics(run_record: dict[str, Any]) -> None:
+    """Render the four responsive summary cards under Inspect Saved Run Report."""
+    st.markdown(build_saved_run_metrics_html(run_record), unsafe_allow_html=True)
 
 
 def build_baseline_metrics_html(

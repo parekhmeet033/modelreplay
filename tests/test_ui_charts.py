@@ -24,6 +24,7 @@ from modelreplay.ui import (
     build_frozen_baseline_banner_html,
     build_generalization_analysis_html,
     build_residual_analysis_note_html,
+    build_saved_run_metrics_html,
     plot_anomaly_gauge,
     plot_diagnosis_severity,
     plot_distribution_comparison,
@@ -942,6 +943,52 @@ class TestUiChartsAndApp(unittest.TestCase):
                     at_logged_out = AppTest.from_file(APP_PATH, default_timeout=30)
                     at_logged_out.run()
                     self.assertIsNone(at_logged_out.session_state["auth_user"])
+
+    def test_saved_run_metrics_html_displays_readable_outcome_and_formatted_mae(self) -> None:
+        rec_run = {
+            "evaluation_split": "test",
+            "seed": 42,
+            "summary": {
+                "scenario": "unit_mismatch",
+                "target_feature": "arrivals_kg",
+                "severity_label": "high (10x)",
+                "clean_mae": 12345.678,
+                "corrupted_mae": 98765.432,
+                "repaired_mae": 14210.5,
+                "recovery_pct": 97.84,
+                "recommended_candidate_id": "scale_rescale_0_1",
+                "recommendation_outcome": "recommended_recovery",
+            },
+        }
+        html_out = build_saved_run_metrics_html(rec_run)
+        self.assertIn("Unit Mismatch", html_out)
+        self.assertIn("Recommended Recovery", html_out)
+        self.assertIn("12,345.68", html_out)
+        self.assertIn("98,765.43", html_out)
+        self.assertIn("14,210.50", html_out)
+        self.assertIn("97.8%", html_out)
+        self.assertIn("mr-report-grid", html_out)
+
+        unlabelled_run = {
+            "evaluation_split": "test",
+            "seed": 7,
+            "summary": {
+                "scenario": "missing_values",
+                "target_feature": "price",
+                "severity_label": "medium",
+                "clean_mae": None,
+                "corrupted_mae": None,
+                "repaired_mae": None,
+                "recovery_pct": None,
+                "recommended_candidate_id": None,
+                "recommendation_outcome": "unlabelled_diagnostics_only",
+            },
+        }
+        unlbl_out = build_saved_run_metrics_html(unlabelled_run)
+        self.assertIn("Missing Values", unlbl_out)
+        self.assertIn("Unlabelled Diagnostics Only", unlbl_out)
+        self.assertIn("Unlabelled", unlbl_out)
+        self.assertIn("N/A", unlbl_out)
 
 
 if __name__ == "__main__":
