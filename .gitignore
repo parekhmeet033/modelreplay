@@ -1,0 +1,23 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Generated local ModelReplay artifacts (frozen models, SQLite DB, exported reports)
+artifacts/
+*.db
+*.sqlite
+*.sqlite3
+*.joblib
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

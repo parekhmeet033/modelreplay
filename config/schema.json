@@ -1,0 +1,127 @@
+{
+  "dataset_name": "coconut_market_demo",
+  "description": "Synthetic South Indian coconut market arrival and modal price dataset (explicitly synthetic for ModelReplay MVP).",
+  "target_column": "modal_price",
+  "target_unit": "INR/quintal",
+  "date_column": "date",
+  "id_columns": ["record_id"],
+  "excluded_leakage_columns": [
+    "min_price",
+    "max_price",
+    "same_day_settlement_price",
+    "next_day_price"
+  ],
+  "group_imputation_keys": ["market", "variety"],
+  "features": {
+    "date": {
+      "dtype": "date",
+      "required": true,
+      "immutable": true,
+      "unit": "ISO-8601",
+      "description": "Market trading date (used for chronological splitting and seasonal calendar features)."
+    },
+    "market": {
+      "dtype": "categorical",
+      "required": true,
+      "immutable": false,
+      "allowed_values": ["Tiptur", "Arsikere", "Pollachi", "Kangayam", "Kozhikode"],
+      "description": "Agricultural regulated market yard."
+    },
+    "variety": {
+      "dtype": "categorical",
+      "required": true,
+      "immutable": false,
+      "allowed_values": ["Tall", "Dwarf", "Hybrid"],
+      "description": "Coconut cultivar group."
+    },
+    "grade": {
+      "dtype": "categorical",
+      "required": true,
+      "immutable": false,
+      "allowed_values": ["FAQ", "Grade-A", "Milling"],
+      "description": "Quality grade assigned at market entry."
+    },
+    "arrivals_kg": {
+      "dtype": "numeric",
+      "required": true,
+      "immutable": false,
+      "unit": "kg",
+      "min": 50.0,
+      "max": 200000.0,
+      "strict_positive": true,
+      "description": "Daily lot arrival weight in kilograms.",
+      "known_unit_conversions": [
+        {
+          "name": "quintal_to_kg",
+          "suspected_unit": "quintal",
+          "expected_unit": "kg",
+          "corrupt_multiplier": 0.01,
+          "repair_multiplier": 100.0,
+          "tolerance_log10": 0.35,
+          "description": "1 quintal = 100 kg (incoming batch likely recorded in quintals instead of kg)."
+        },
+        {
+          "name": "kg_from_grams_or_100x",
+          "suspected_unit": "10g_or_100x",
+          "expected_unit": "kg",
+          "corrupt_multiplier": 100.0,
+          "repair_multiplier": 0.01,
+          "tolerance_log10": 0.35,
+          "description": "Incoming values appear 100x larger than expected kg scale."
+        }
+      ]
+    },
+    "avg_nut_weight_g": {
+      "dtype": "numeric",
+      "required": true,
+      "immutable": false,
+      "unit": "g",
+      "min": 250.0,
+      "max": 1200.0,
+      "strict_positive": true,
+      "description": "Average dehusked nut weight in grams.",
+      "known_unit_conversions": []
+    },
+    "copra_moisture_pct": {
+      "dtype": "numeric",
+      "required": true,
+      "immutable": false,
+      "unit": "%",
+      "min": 3.0,
+      "max": 45.0,
+      "strict_positive": true,
+      "description": "Measured moisture percentage at arrival.",
+      "known_unit_conversions": []
+    },
+    "rainfall_7d_mm": {
+      "dtype": "numeric",
+      "required": true,
+      "immutable": false,
+      "unit": "mm",
+      "min": 0.0,
+      "max": 500.0,
+      "strict_positive": false,
+      "description": "Past 7-day cumulative regional rainfall prior to market day.",
+      "known_unit_conversions": []
+    },
+    "prev_7d_avg_price": {
+      "dtype": "numeric",
+      "required": true,
+      "immutable": false,
+      "unit": "INR/quintal",
+      "min": 1000.0,
+      "max": 12000.0,
+      "strict_positive": true,
+      "description": "Trailing 7-day historical average modal price for the market-variety pair (strictly past-known).",
+      "known_unit_conversions": []
+    }
+  },
+  "target": {
+    "name": "modal_price",
+    "dtype": "numeric",
+    "unit": "INR/quintal",
+    "min": 1000.0,
+    "max": 12000.0,
+    "strict_positive": true
+  }
+}
