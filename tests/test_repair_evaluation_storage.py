@@ -34,8 +34,13 @@ from modelreplay.storage import (
     delete_uploaded_dataset,
     export_report_csv_bytes,
     export_report_json_bytes,
+    filter_runs_for_dataset,
     get_auth_session,
     get_run,
+    get_run_visual_artifacts,
+    link_dataset_baseline,
+    reconcile_dataset_associations,
+    save_run_visual_artifacts,
     update_auth_session_context,
     get_uploaded_dataset,
     get_user_by_id,
@@ -428,6 +433,166 @@ class TestRepairEvaluationStorage(unittest.TestCase):
             delete_auth_session(tok, db_path=db_path)
             self.assertIsNone(get_auth_session(tok, db_path=db_path))
             self.assertIsNone(get_run(run_a["run_id"], db_path=db_path, user_id=bob["user_id"]))
+
+    def test_dataset_associations_reconciliation_visual_artifacts_and_isolation(self) -> None:
+        from contextlib import closing
+        import sqlite3
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            db_path = tmp_dir / "modelreplay.db"
+            uploads_dir = tmp_dir / "uploads"
+            baselines_dir = tmp_dir / "baselines"
+            rep_dir = tmp_dir / "reports"
+
+            user = register_user(username="assoc_user", display_name="Assoc", password="secret123", db_path=db_path)
+            uid = user["user_id"]
+            csv_bytes = b"a,b,target\n1,2,3\n"
+            schema_a = self.schema.to_dict()
+            schema_b = dict(schema_a, target_column="arrivals_kg")
+
+            ds1 = save_uploaded_dataset(
+                file_name="same_file.csv",
+                csv_bytes=csv_bytes,
+                dataset_hash="deadbeefcafebabe",
+                row_count=200,
+                column_count=8,
+                schema_dict=schema_a,
+                seed=42,
+                user_id=uid,
+                db_path=db_path,
+                uploads_dir=uploads_dir,
+            )
+            ds2 = save_uploaded_dataset(
+                file_name="same_file_alt.csv",
+                csv_bytes=csv_bytes,
+                dataset_hash="deadbeefcafebabe",
+                row_count=200,
+                column_count=8,
+                schema_dict=schema_b,
+                seed=77,
+                user_id=uid,
+                db_path=db_path,
+                uploads_dir=uploads_dir,
+            )
+
+            # Create baseline manifest on disk for ds1 without SQLite baseline link yet
+            ds1_bdir = baselines_dir / ds1["dataset_id"]
+            ds1_bdir.mkdir(parents=True, exist_ok=True)
+            (ds1_bdir / "baseline_manifest.json").write_text(
+                json.dumps(
+                    {
+                        "model_hash": "hash_ds1_model",
+                        "model_version": "rf-baseline-v1",
+                        "created_at": "2026-12-26T01:00:00+00:00",
+                        "dataset_hash": "deadbeefcafebabe",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            link_dataset_baseline(
+                ds2["dataset_id"],
+                model_hash="hash_ds2_model",
+                model_version="rf-baseline-v1",
+                created_at="2026-12-26T01:05:00+00:00",
+                db_path=db_path,
+                user_id=uid,
+            )
+
+            # Legacy unlinked run for ds1 (dataset_id="") + explicitly linked run for ds2
+            legacy_run_1 = build_run_record(
+                dataset_hash="deadbeefcafebabe",
+                model_hash="hash_ds1_model",
+                model_version="rf-baseline-v1",
+                evaluation_split="test",
+                seed=42,
+                incident_config={"scenario": "unit_mismatch", "target_feature": "arrivals_kg", "severity_label": "0.01x"},
+                diagnosis_dict={"overall_status": "incident_detected"},
+                policy_dict={},
+                evaluation_dict={"has_labels": True, "recommendation_outcome": "recommended_recovery"},
+                user_id=uid,
+            )
+            linked_run_2 = build_run_record(
+                dataset_hash="deadbeefcafebabe",
+                model_hash="hash_ds2_model",
+                model_version="rf-baseline-v1",
+                evaluation_split="test",
+                seed=77,
+                incident_config={"scenario": "missing_values", "target_feature": "Year", "severity_label": "20% missing"},
+                diagnosis_dict={"overall_status": "incident_detected"},
+                policy_dict={},
+                evaluation_dict={"has_labels": True, "recommendation_outcome": "rejected_harmful_or_no_gain"},
+                user_id=uid,
+                dataset_id=ds2["dataset_id"],
+            )
+            save_run(legacy_run_1, db_path=db_path, reports_dir=rep_dir)
+            save_run(linked_run_2, db_path=db_path, reports_dir=rep_dir)
+
+            res1 = reconcile_dataset_associations(db_path=db_path, baselines_dir=baselines_dir, user_id=uid)
+            self.assertEqual(res1["baselines_linked"], 1)
+            self.assertEqual(res1["runs_linked"], 1)
+
+            # Re-running reconciliation is idempotent and never duplicates or deletes records
+            res2 = reconcile_dataset_associations(db_path=db_path, baselines_dir=baselines_dir, user_id=uid)
+            self.assertEqual(res2["baselines_linked"], 0)
+            self.assertEqual(res2["runs_linked"], 0)
+
+            with closing(sqlite3.connect(db_path)) as conn:
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM uploaded_datasets").fetchone()[0], 2)
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM experiment_runs").fetchone()[0], 2)
+
+            ds1_refreshed = get_uploaded_dataset(ds1["dataset_id"], db_path=db_path, user_id=uid)
+            ds2_refreshed = get_uploaded_dataset(ds2["dataset_id"], db_path=db_path, user_id=uid)
+            self.assertEqual(ds1_refreshed["baseline_model_hash"], "hash_ds1_model")
+
+            all_ds, _ = list_uploaded_datasets(db_path=db_path, user_id=uid)
+            all_runs, _ = list_runs(db_path=db_path, user_id=uid)
+            ds1_runs = filter_runs_for_dataset(ds1_refreshed, all_runs, all_user_datasets=all_ds)
+            ds2_runs = filter_runs_for_dataset(ds2_refreshed, all_runs, all_user_datasets=all_ds)
+            self.assertEqual([r["run_id"] for r in ds1_runs], [legacy_run_1["run_id"]])
+            self.assertEqual([r["run_id"] for r in ds2_runs], [linked_run_2["run_id"]])
+
+            # Re-saving ds1 metadata preserves baseline association
+            ds1_resaved = save_uploaded_dataset(
+                file_name="same_file.csv",
+                csv_bytes=csv_bytes,
+                dataset_hash="deadbeefcafebabe",
+                row_count=200,
+                column_count=8,
+                schema_dict=schema_a,
+                seed=42,
+                user_id=uid,
+                db_path=db_path,
+                uploads_dir=uploads_dir,
+            )
+            self.assertEqual(ds1_resaved["baseline_model_hash"], "hash_ds1_model")
+
+            # Visual artifacts persistence
+            save_run_visual_artifacts(
+                legacy_run_1["run_id"],
+                {"n_total_rows": 40, "n_mutated_rows": 10, "clean_predictions": [100.0, 200.0]},
+                user_id=uid,
+                dataset_id=ds1["dataset_id"],
+                db_path=db_path,
+            )
+            vis = get_run_visual_artifacts(legacy_run_1["run_id"], db_path=db_path, user_id=uid)
+            self.assertIsNotNone(vis)
+            self.assertEqual(vis["n_mutated_rows"], 10)
+
+            # Session persists detail_dataset_id and detail_run_id cleanly
+            tok = create_auth_session(user_id=uid, last_page="Profile", theme="light", db_path=db_path)
+            update_auth_session_context(
+                tok,
+                active_dataset_id=ds1["dataset_id"],
+                detail_dataset_id=ds1["dataset_id"],
+                detail_run_id=legacy_run_1["run_id"],
+                last_page="Profile",
+                theme="dark",
+                db_path=db_path,
+            )
+            sess = get_auth_session(tok, db_path=db_path)
+            self.assertEqual(sess["detail_dataset_id"], ds1["dataset_id"])
+            self.assertEqual(sess["detail_run_id"], legacy_run_1["run_id"])
 
 
 if __name__ == "__main__":

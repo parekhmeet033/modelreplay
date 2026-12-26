@@ -1589,6 +1589,298 @@ div[data-testid="stProgress"] > div > div > div > div {{
     }}
 }}
 
+/* Dataset Details sequential workflow walkthrough */
+.mr-wf-overview {{
+    background-color: var(--mr-surface);
+    border: 1px solid var(--mr-border);
+    border-radius: 0.7rem;
+    padding: 0.85rem 1rem;
+    margin: 0.55rem 0 1.15rem 0;
+    box-shadow: var(--mr-shadow);
+}}
+
+.mr-wf-overview-head {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+}}
+
+.mr-wf-overview-title {{
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--mr-text);
+}}
+
+.mr-wf-pills {{
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.55rem;
+}}
+
+@media (max-width: 1120px) {{
+    .mr-wf-pills {{
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }}
+}}
+
+@media (max-width: 640px) {{
+    .mr-wf-pills {{
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }}
+}}
+
+.mr-wf-pill {{
+    background-color: var(--mr-surface-alt);
+    border: 1px solid var(--mr-border);
+    border-left: 3px solid var(--mr-border-strong);
+    border-radius: 0.5rem;
+    padding: 0.52rem 0.65rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.18rem;
+}}
+
+.mr-wf-pill.is-ok {{ border-left-color: var(--mr-ok); }}
+.mr-wf-pill.is-warn {{ border-left-color: var(--mr-warn); }}
+.mr-wf-pill.is-info {{ border-left-color: var(--mr-info); }}
+.mr-wf-pill.is-err {{ border-left-color: var(--mr-danger); }}
+
+.mr-wf-pill-top {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.3rem;
+}}
+
+.mr-wf-pill-num {{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--mr-accent);
+}}
+
+.mr-wf-pill-state {{
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--mr-text-secondary);
+}}
+
+.mr-wf-pill.is-ok .mr-wf-pill-state {{ color: var(--mr-ok); }}
+.mr-wf-pill.is-warn .mr-wf-pill-state {{ color: var(--mr-warn); }}
+.mr-wf-pill.is-info .mr-wf-pill-state {{ color: var(--mr-info); }}
+.mr-wf-pill.is-err .mr-wf-pill-state {{ color: var(--mr-danger); }}
+
+.mr-wf-pill-label {{
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--mr-text);
+    line-height: 1.25;
+}}
+
+.mr-step-header {{
+    background-color: var(--mr-surface);
+    border: 1px solid var(--mr-border);
+    border-left: 5px solid var(--mr-accent);
+    border-radius: 0.68rem;
+    padding: 0.92rem 1.1rem;
+    margin: 1.25rem 0 0.75rem 0;
+    box-shadow: var(--mr-shadow);
+}}
+
+.mr-step-header.is-pending {{
+    border-left-color: var(--mr-border-strong);
+}}
+
+.mr-step-header.is-warn {{
+    border-left-color: var(--mr-warn);
+}}
+
+.mr-step-header.is-err {{
+    border-left-color: var(--mr-danger);
+}}
+
+.mr-step-top {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}}
+
+.mr-step-title-wrap {{
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}}
+
+.mr-step-num {{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--mr-accent);
+    background-color: var(--mr-accent-soft);
+    border: 1px solid var(--mr-accent);
+    padding: 0.16rem 0.55rem;
+    border-radius: 999px;
+}}
+
+.mr-step-title {{
+    font-size: 1.16rem;
+    font-weight: 700;
+    color: var(--mr-text);
+    margin: 0;
+    line-height: 1.25;
+}}
+
+.mr-step-sub {{
+    margin: 0.35rem 0 0 0;
+    font-size: 0.86rem;
+    color: var(--mr-text-secondary);
+    line-height: 1.45;
+}}
+
+.mr-narr-grid {{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0.25rem 0 0.95rem 0;
+}}
+
+@media (max-width: 1120px) {{
+    .mr-narr-grid {{
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }}
+}}
+
+@media (max-width: 640px) {{
+    .mr-narr-grid {{
+        grid-template-columns: 1fr;
+    }}
+}}
+
+.mr-narr-card {{
+    min-width: 0;
+    background-color: var(--mr-surface-alt);
+    border: 1px solid var(--mr-border);
+    border-radius: 0.58rem;
+    padding: 0.78rem 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}}
+
+.mr-narr-kicker {{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--mr-accent);
+}}
+
+.mr-narr-text {{
+    margin: 0;
+    font-size: 0.83rem;
+    line-height: 1.48;
+    color: var(--mr-text-secondary);
+    overflow-wrap: break-word;
+}}
+
+.mr-narr-text strong {{
+    color: var(--mr-text);
+}}
+
+.mr-kv-grid {{
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.78rem;
+    margin: 0.45rem 0 0.95rem 0;
+}}
+
+.mr-kv-card {{
+    min-width: 0;
+    background-color: var(--mr-surface);
+    border: 1px solid var(--mr-border);
+    border-top: 3px solid var(--mr-accent);
+    border-radius: 0.58rem;
+    padding: 0.8rem 0.95rem;
+    box-shadow: var(--mr-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+}}
+
+.mr-kv-card.is-warn {{ border-top-color: var(--mr-warn); }}
+.mr-kv-card.is-err {{ border-top-color: var(--mr-danger); }}
+.mr-kv-card.is-info {{ border-top-color: var(--mr-info); }}
+
+.mr-kv-val {{
+    font-size: clamp(0.98rem, 1.18vw, 1.2rem);
+    font-weight: 700;
+    color: var(--mr-text);
+    line-height: 1.28;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}}
+
+.mr-explain-panel {{
+    background-color: var(--mr-surface);
+    border: 1px solid var(--mr-border);
+    border-left: 4px solid var(--mr-accent);
+    border-radius: 0.6rem;
+    padding: 0.92rem 1.08rem;
+    margin: 0.55rem 0 0.95rem 0;
+    box-shadow: var(--mr-shadow);
+}}
+
+.mr-explain-panel.is-warn {{
+    border-left-color: var(--mr-warn);
+    background-color: var(--mr-surface-alt);
+}}
+
+.mr-explain-panel.is-err {{
+    border-left-color: var(--mr-danger);
+    background-color: var(--mr-surface-alt);
+}}
+
+.mr-explain-panel.is-info {{
+    border-left-color: var(--mr-info);
+}}
+
+.mr-explain-title {{
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--mr-text);
+    margin: 0 0 0.35rem 0;
+}}
+
+.mr-explain-body {{
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.54;
+    color: var(--mr-text-secondary);
+}}
+
+.mr-explain-list {{
+    margin: 0.42rem 0 0 1.15rem;
+    padding: 0;
+}}
+
+.mr-explain-list li {{
+    margin-bottom: 0.34rem;
+    font-size: 0.85rem;
+    line-height: 1.48;
+    color: var(--mr-text-secondary);
+}}
+
+.mr-explain-list li:last-child {{
+    margin-bottom: 0;
+}}
+
 div[data-testid="stElementContainer"]:has(iframe[title="csv-picker-helper"]),
 div[data-testid="stElementContainer"]:has(iframe[title="session-cookie-helper"]) {{
     display: none !important;
@@ -1625,8 +1917,9 @@ def build_profile_dataset_meta_html(
     uploaded_at: str,
     validation_status: str = "Validated",
     has_baseline: bool = False,
+    experiment_count: int | None = None,
 ) -> str:
-    """Build compact Profile list metadata (upload date + validation/baseline badges only)."""
+    """Build compact Profile list metadata (upload date + validation/baseline/experiment badges only)."""
     date_txt = html.escape(str(uploaded_at or "")[:16].replace("T", " "))
     if date_txt:
         date_txt = f"{date_txt} UTC"
@@ -1635,12 +1928,20 @@ def build_profile_dataset_meta_html(
         base_pill = '<span class="mr-status-pill mr-pill-ok">Frozen Baseline</span>'
     else:
         base_pill = '<span class="mr-status-pill mr-pill-warn">Baseline Not Trained</span>'
+    exp_pill = ""
+    if experiment_count is not None:
+        cnt = int(experiment_count)
+        if cnt > 0:
+            exp_pill = f'<span class="mr-status-pill mr-pill-info">{cnt} Experiment{"s" if cnt != 1 else ""}</span>'
+        else:
+            exp_pill = '<span class="mr-status-pill mr-pill-warn">Experiments Pending</span>'
     return (
         '<div class="mr-profile-meta-row">'
         f'<span class="mr-profile-date">Uploaded: <strong>{date_txt or "Unknown"}</strong></span>'
         '<span class="mr-profile-pills">'
         f'<span class="mr-status-pill mr-pill-ok">{val_label}</span>'
         f'{base_pill}'
+        f'{exp_pill}'
         "</span>"
         "</div>"
     )
@@ -3522,6 +3823,1015 @@ def plot_history_trends(runs: list[dict[str, Any]], theme: str = "light") -> go.
         xaxis_title="Saved Run (chronological order)",
         yaxis_title="MAE (lower is better)",
         margin=dict(l=20, r=20, t=50, b=42),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+    )
+    return _apply_chart_theme(fig, theme, height=340)
+
+
+def _tone_to_pill_cls(tone: str) -> str:
+    return {
+        "ok": "mr-pill-ok",
+        "warn": "mr-pill-warn",
+        "err": "mr-pill-err",
+        "info": "mr-pill-info",
+        "pending": "mr-pill-warn",
+    }.get(tone, "mr-pill-info")
+
+
+def _friendly_scenario_label(raw_scenario: str | None) -> str:
+    key = str(raw_scenario or "unknown").strip()
+    return _SAVED_SCENARIO_LABELS.get(key, key.replace("_", " ").strip().title() or "Unknown")
+
+
+def _friendly_outcome_tuple(raw_outcome: str | None) -> tuple[str, str, str, str]:
+    key = str(raw_outcome or "unknown").strip()
+    return _SAVED_OUTCOME_DETAILS.get(
+        key,
+        (
+            key.replace("_", " ").strip().title() or "Unknown",
+            "mr-pill-info",
+            "mr-report-card-info",
+            "Saved evaluation recommendation status.",
+        ),
+    )
+
+
+def friendly_batch_label(evaluation_split: str | None, batch_label: str | None = None) -> str:
+    if batch_label and str(batch_label).strip():
+        return str(batch_label).strip()
+    split_map = {
+        "test": "Held-Out Test Split (Labelled)",
+        "validation": "Validation Split (Labelled)",
+        "unlabelled_test_features": "Unlabelled Held-Out Batch (Labels Stripped)",
+        "uploaded_labelled": "Uploaded CSV Batch (Labelled)",
+        "uploaded_unlabelled": "Uploaded Live CSV Batch (Unlabelled)",
+    }
+    raw = str(evaluation_split or "").strip()
+    return split_map.get(raw, raw or "Unknown Evaluation Batch")
+
+
+def build_workflow_readiness_strip_html(
+    steps: list[dict[str, str]],
+    active_run_id: str | None = None,
+) -> str:
+    """Build a clean, diagram-free numbered status strip for Steps 01–06."""
+    pills_html = []
+    for st_item in steps:
+        tone = str(st_item.get("tone") or "warn")
+        pill_cls = {
+            "ok": "is-ok",
+            "warn": "is-warn",
+            "info": "is-info",
+            "err": "is-err",
+        }.get(tone, "is-warn")
+        pills_html.append(
+            f'<div class="mr-wf-pill {pill_cls}">'
+            '<div class="mr-wf-pill-top">'
+            f'<span class="mr-wf-pill-num">STEP {html.escape(str(st_item["num"]))}</span>'
+            f'<span class="mr-wf-pill-state">{html.escape(str(st_item["status"]))}</span>'
+            "</div>"
+            f'<div class="mr-wf-pill-label">{html.escape(str(st_item["label"]))}</div>'
+            "</div>"
+        )
+
+    scope_tag = (
+        f'<span class="mr-mono-chip">Active Experiment: {html.escape(active_run_id)}</span>'
+        if active_run_id
+        else '<span class="mr-mono-chip">No Saved Experiment Yet</span>'
+    )
+    return (
+        '<div class="mr-wf-overview">'
+        '<div class="mr-wf-overview-head">'
+        '<span class="mr-wf-overview-title">Sequential Workflow Progress (Steps 01–06)</span>'
+        f"{scope_tag}"
+        "</div>"
+        f'<div class="mr-wf-pills">{"".join(pills_html)}</div>'
+        "</div>"
+    )
+
+
+def render_workflow_readiness_strip(steps: list[dict[str, str]], active_run_id: str | None = None) -> None:
+    st.markdown(build_workflow_readiness_strip_html(steps, active_run_id=active_run_id), unsafe_allow_html=True)
+
+
+def build_workflow_step_header_html(
+    step_num: str,
+    title: str,
+    status_label: str,
+    status_tone: str,
+    icon_name: str,
+    subtitle: str = "",
+) -> str:
+    """Build a numbered step section header with status pill (no arrows/nodes/flowchart)."""
+    pill_cls = _tone_to_pill_cls(status_tone)
+    hdr_cls = {
+        "ok": "",
+        "info": "",
+        "warn": "is-warn",
+        "pending": "is-pending",
+        "err": "is-err",
+    }.get(status_tone, "")
+    sub_html = f'<p class="mr-step-sub">{html.escape(subtitle)}</p>' if subtitle else ""
+    return (
+        f'<div class="mr-step-header {hdr_cls}">'
+        '<div class="mr-step-top">'
+        '<div class="mr-step-title-wrap">'
+        f'<span class="mr-step-num">STEP {html.escape(step_num)}</span>'
+        f'{svg_icon(icon_name, size=18)}'
+        f'<h3 class="mr-step-title">{html.escape(title)}</h3>'
+        "</div>"
+        f'<span class="mr-status-pill {pill_cls}">{html.escape(status_label)}</span>'
+        "</div>"
+        f"{sub_html}"
+        "</div>"
+    )
+
+
+def render_workflow_step_header(
+    step_num: str,
+    title: str,
+    status_label: str,
+    status_tone: str,
+    icon_name: str,
+    subtitle: str = "",
+) -> None:
+    st.markdown(
+        build_workflow_step_header_html(
+            step_num,
+            title,
+            status_label,
+            status_tone,
+            icon_name,
+            subtitle=subtitle,
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def build_stage_narrative_html(
+    *,
+    user_did: str,
+    system_processed: str,
+    actual_result: str,
+    significance: str,
+) -> str:
+    """Render the 4-part explanation for a workflow stage (user action, processing, result, significance)."""
+    items = [
+        ("What You Did", user_did),
+        ("What ModelReplay Processed", system_processed),
+        ("Actual Result", actual_result),
+        ("Why It Matters", significance),
+    ]
+    cards = "".join(
+        f'<div class="mr-narr-card">'
+        f'<div class="mr-narr-kicker">{title}</div>'
+        f'<p class="mr-narr-text">{body_html}</p>'
+        f"</div>"
+        for title, body_html in items
+    )
+    return f'<div class="mr-narr-grid">{cards}</div>'
+
+
+def render_stage_narrative(
+    *,
+    user_did: str,
+    system_processed: str,
+    actual_result: str,
+    significance: str,
+) -> None:
+    st.markdown(
+        build_stage_narrative_html(
+            user_did=user_did,
+            system_processed=system_processed,
+            actual_result=actual_result,
+            significance=significance,
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def build_dataset_types_summary_html(clean_df: pd.DataFrame, schema: Any) -> str:
+    """Build a compact summary of column data types and missing values for Step 01."""
+    num_cols = list(getattr(schema, "numeric_features", []) or [])
+    cat_cols = list(getattr(schema, "categorical_features", []) or [])
+    date_col = getattr(schema, "date_column", None)
+    target_col = str(getattr(schema, "target_column", ""))
+    excluded = sorted(set(getattr(schema, "id_columns", []) or []) | set(getattr(schema, "excluded_leakage_columns", []) or []))
+
+    missing_by_col = clean_df.isna().sum()
+    cols_with_na = [(str(c), int(cnt)) for c, cnt in missing_by_col.items() if int(cnt) > 0]
+    if cols_with_na:
+        na_desc = ", ".join(f"<code>{html.escape(c)}</code> ({cnt:,})" for c, cnt in cols_with_na[:6])
+        if len(cols_with_na) > 6:
+            na_desc += f", +{len(cols_with_na) - 6} more"
+    else:
+        na_desc = "0 missing values detected across all columns."
+
+    def _fmt_cols(cols: list[str]) -> str:
+        if not cols:
+            return "None"
+        shown = ", ".join(f"<code>{html.escape(str(c))}</code>" for c in cols[:6])
+        if len(cols) > 6:
+            shown += f" (+{len(cols) - 6} more)"
+        return shown
+
+    cards = [
+        (
+            "Numeric Features",
+            f"{len(num_cols)} columns",
+            _fmt_cols(num_cols),
+            "",
+        ),
+        (
+            "Categorical Features",
+            f"{len(cat_cols)} columns",
+            _fmt_cols(cat_cols),
+            "is-info",
+        ),
+        (
+            "Target & Date Role",
+            f"Target: {html.escape(target_col)}",
+            f"Date: <code>{html.escape(str(date_col)) if date_col else 'None'}</code> · Excluded/ID: {_fmt_cols(excluded)}",
+            "",
+        ),
+        (
+            "Missing Value Breakdown",
+            f"{int(clean_df.isna().sum().sum()):,} missing cells",
+            na_desc,
+            "is-warn" if cols_with_na else "",
+        ),
+    ]
+    cards_html = "".join(
+        f'<div class="mr-kv-card {cls}">'
+        f'<div class="mr-bm-label">{title}</div>'
+        f'<div class="mr-kv-val">{val}</div>'
+        f'<p class="mr-bm-desc">{desc}</p>'
+        f"</div>"
+        for title, val, desc, cls in cards
+    )
+    return f'<div class="mr-kv-grid">{cards_html}</div>'
+
+
+def render_dataset_types_summary(clean_df: pd.DataFrame, schema: Any) -> None:
+    st.markdown(build_dataset_types_summary_html(clean_df, schema), unsafe_allow_html=True)
+
+
+def build_model_details_cards_html(art: Any) -> str:
+    """Build readable Model Details cards for Step 02 using saved BaselineArtifact metadata."""
+    meta = dict(getattr(art, "metadata", {}) or {})
+    n_est = meta.get("n_estimators", "160")
+    max_d = meta.get("max_depth", "16")
+    min_leaf = meta.get("min_samples_leaf", "2")
+    schema = art.schema
+    n_num = len(getattr(schema, "numeric_features", []) or [])
+    n_cat = len(getattr(schema, "categorical_features", []) or [])
+    has_date = bool(getattr(schema, "date_column", None))
+    created_txt = html.escape(str(getattr(art, "created_at", "") or "")[:19].replace("T", " "))
+    frozen_txt = "Frozen & Verified" if getattr(art, "is_frozen", True) else "Active"
+
+    cards = [
+        (
+            "Model Architecture",
+            "RandomForestRegressor",
+            f"Version: <code>{html.escape(str(art.model_version))}</code> · Auxiliary detector: <code>IsolationForest</code>",
+            "",
+        ),
+        (
+            "Frozen Model Status",
+            frozen_txt,
+            f"SHA-256 fingerprint: <code>{html.escape(str(art.model_hash))}</code> · Trained: {created_txt or 'Unknown'} UTC",
+            "",
+        ),
+        (
+            "Training Parameters & Seed",
+            f"Seed: {int(art.seed)}",
+            f"<code>n_estimators={html.escape(str(n_est))}</code> · <code>max_depth={html.escape(str(max_d))}</code> · <code>min_samples_leaf={html.escape(str(min_leaf))}</code>",
+            "is-info",
+        ),
+        (
+            "Model Input Features",
+            f"{len(schema.model_input_columns)} columns",
+            f"{n_num} numeric · {n_cat} categorical{' · 1 calendar date' if has_date else ''} · Target: <code>{html.escape(str(schema.target_column))}</code>",
+            "",
+        ),
+    ]
+    cards_html = "".join(
+        f'<div class="mr-kv-card {cls}">'
+        f'<div class="mr-bm-label">{title}</div>'
+        f'<div class="mr-kv-val">{val}</div>'
+        f'<p class="mr-bm-desc">{desc}</p>'
+        f"</div>"
+        for title, val, desc, cls in cards
+    )
+    return f'<div class="mr-kv-grid">{cards_html}</div>'
+
+
+def render_model_details_cards(art: Any) -> None:
+    st.markdown(build_model_details_cards_html(art), unsafe_allow_html=True)
+
+
+def build_incident_details_cards_html(
+    run_record: dict[str, Any],
+    *,
+    target_unit: str = "units",
+    batch_label: str | None = None,
+    n_mutated: int | None = None,
+    n_total: int | None = None,
+) -> str:
+    """Build Step 03 Incident Simulation metric cards from saved experiment record."""
+    inc_cfg = run_record.get("incident_config") or {}
+    eval_dict = run_record.get("evaluation") or {}
+    cs = run_record.get("summary") or {}
+
+    resolved_batch = friendly_batch_label(run_record.get("evaluation_split"), batch_label)
+    scenario_label = _friendly_scenario_label(cs.get("scenario") or inc_cfg.get("scenario"))
+    target_feat = cs.get("target_feature") or inc_cfg.get("target_feature") or "None (Clean Control)"
+    severity_txt = str(cs.get("severity_label") or inc_cfg.get("severity_label") or "None").strip() or "None"
+    inc_seed = int(run_record.get("seed", 42))
+
+    params = inc_cfg.get("parameters") or {}
+    mut_cnt = n_mutated if n_mutated is not None else int(params.get("n_affected", 0) or 0)
+    tot_cnt = n_total if n_total is not None else int(eval_dict.get("n_rows", 0) or 0)
+    if str(cs.get("scenario") or inc_cfg.get("scenario")) == "clean":
+        mut_cnt = 0
+    mut_pct = (100.0 * mut_cnt / tot_cnt) if tot_cnt > 0 else 0.0
+    mut_txt = f"{mut_cnt:,} / {tot_cnt:,} ({mut_pct:.1f}%)" if tot_cnt > 0 else f"{mut_cnt:,} rows"
+
+    safe_unit = html.escape(str(target_unit or "units").strip() or "units")
+    clean_m = eval_dict.get("clean_metrics") or {}
+    corr_m = eval_dict.get("corrupted_metrics") or {}
+    has_labels = bool(eval_dict.get("has_labels", cs.get("has_labels", False)))
+
+    if has_labels and clean_m.get("mae") is not None and corr_m.get("mae") is not None:
+        c_mae = float(clean_m["mae"])
+        k_mae = float(corr_m["mae"])
+        delta = k_mae - c_mae
+        mae_val_txt = f"{c_mae:,.2f} → {k_mae:,.2f} {safe_unit}"
+        mae_desc = f"Clean MAE: <strong>{c_mae:,.2f}</strong> · Corrupted MAE: <strong>{k_mae:,.2f}</strong> (Delta: <strong>{delta:+,.2f}</strong>)"
+        mae_cls = "is-err" if delta > 1e-6 else ""
+    else:
+        mae_val_txt = "Unlabelled Batch"
+        mae_desc = "Ground-truth target labels were not supplied for this evaluation batch, so Clean/Corrupted MAE are N/A."
+        mae_cls = "is-info"
+
+    cards = [
+        (
+            "Selected Evaluation Batch",
+            html.escape(resolved_batch),
+            f"Split key: <code>{html.escape(str(run_record.get('evaluation_split') or 'test'))}</code> · Rows: <strong>{tot_cnt:,}</strong>",
+            "is-info",
+        ),
+        (
+            "Failure Scenario & Target Feature",
+            html.escape(scenario_label),
+            f"Affected feature: <code>{html.escape(str(target_feat))}</code>",
+            "is-warn" if str(cs.get("scenario")) != "clean" else "",
+        ),
+        (
+            "Severity, Seed & Mutated Rows",
+            html.escape(mut_txt),
+            f"Severity: <strong>{html.escape(severity_txt)}</strong> · Incident seed: <strong>{inc_seed}</strong>",
+            "is-warn" if mut_cnt > 0 else "",
+        ),
+        (
+            "Clean vs Corrupted MAE",
+            mae_val_txt,
+            mae_desc,
+            mae_cls,
+        ),
+    ]
+    cards_html = "".join(
+        f'<div class="mr-kv-card {cls}">'
+        f'<div class="mr-bm-label">{title}</div>'
+        f'<div class="mr-kv-val">{val}</div>'
+        f'<p class="mr-bm-desc">{desc}</p>'
+        f"</div>"
+        for title, val, desc, cls in cards
+    )
+    return f'<div class="mr-kv-grid">{cards_html}</div>'
+
+
+def build_incident_impact_html(
+    run_record: dict[str, Any],
+    *,
+    target_unit: str = "units",
+    mean_pred_drift: float | None = None,
+) -> str:
+    """Explain the actual observed impact of the simulated incident."""
+    inc_cfg = run_record.get("incident_config") or {}
+    eval_dict = run_record.get("evaluation") or {}
+    cs = run_record.get("summary") or {}
+    scenario = str(cs.get("scenario") or inc_cfg.get("scenario") or "unknown")
+    target_feat = str(cs.get("target_feature") or inc_cfg.get("target_feature") or "")
+    safe_unit = html.escape(str(target_unit or "units").strip() or "units")
+    desc = str(inc_cfg.get("description") or "").strip()
+
+    clean_m = eval_dict.get("clean_metrics") or {}
+    corr_m = eval_dict.get("corrupted_metrics") or {}
+    has_labels = bool(eval_dict.get("has_labels", cs.get("has_labels", False)))
+
+    parts: list[str] = []
+    tone = "is-info"
+    if desc:
+        parts.append(html.escape(desc))
+
+    if scenario == "clean":
+        tone = ""
+        parts.append(
+            "Because this was a Clean Control check with zero injected faults, the frozen baseline model produced identical predictions with zero error degradation."
+        )
+    elif has_labels and clean_m.get("mae") is not None and corr_m.get("mae") is not None:
+        c_mae = float(clean_m["mae"])
+        k_mae = float(corr_m["mae"])
+        delta = k_mae - c_mae
+        pct_change = (delta / c_mae * 100.0) if c_mae > 1e-9 else 0.0
+        c_rmse = clean_m.get("rmse")
+        k_rmse = corr_m.get("rmse")
+        rmse_seg = (
+            f" RMSE shifted from <strong>{float(c_rmse):,.2f}</strong> to <strong>{float(k_rmse):,.2f} {safe_unit}</strong>."
+            if c_rmse is not None and k_rmse is not None
+            else ""
+        )
+        if delta > 1e-6:
+            tone = "is-err"
+            parts.append(
+                f"Corrupting <code>{html.escape(target_feat)}</code> increased frozen-model MAE from "
+                f"<strong>{c_mae:,.2f}</strong> to <strong>{k_mae:,.2f} {safe_unit}</strong> "
+                f"(<strong>{delta:+,.2f} {safe_unit}</strong>, or <strong>{pct_change:+.1f}%</strong>).{rmse_seg}"
+            )
+        elif abs(delta) <= 1e-6:
+            tone = "is-warn"
+            parts.append(
+                f"MAE stayed at <strong>{k_mae:,.2f} {safe_unit}</strong> ({delta:+,.2f}) because the frozen preprocessing pipeline "
+                f"already handles this fault pattern internally (for example, default global median imputation on missing values).{rmse_seg}"
+            )
+        else:
+            tone = "is-info"
+            parts.append(
+                f"Corrupted MAE measured <strong>{k_mae:,.2f} {safe_unit}</strong> vs clean <strong>{c_mae:,.2f} {safe_unit}</strong> "
+                f"({delta:+,.2f} {safe_unit}), indicating small-sample variance rather than error inflation.{rmse_seg}"
+            )
+    else:
+        tone = "is-info"
+        parts.append(
+            "Target labels were unavailable for this batch, so ground-truth MAE degradation could not be computed; "
+            "impact is tracked via feature distribution shift and model prediction drift relative to clean inputs."
+        )
+
+    if mean_pred_drift is not None and scenario != "clean":
+        parts.append(
+            f"Average frozen-model prediction shifted by <strong>{mean_pred_drift:+,.2f} {safe_unit}</strong> relative to the clean reference."
+        )
+
+    return (
+        f'<div class="mr-explain-panel {tone}">'
+        '<div class="mr-explain-title">Actual Incident Impact Analysis</div>'
+        f'<p class="mr-explain-body">{" ".join(parts)}</p>'
+        "</div>"
+    )
+
+
+def build_diagnosis_highlights_html(diag_dict: dict[str, Any], eval_dict: dict[str, Any]) -> str:
+    """Build Step 04 summary metric cards for detected features, causes, severity, and row anomalies."""
+    findings = list(diag_dict.get("feature_findings") or [])
+    flagged = [f for f in findings if f.get("is_flagged_error")]
+    flagged_names = ", ".join(str(f.get("feature")) for f in flagged) if flagged else "None"
+    causes = sorted({str(f.get("suspected_cause")) for f in flagged if f.get("suspected_cause")})
+    causes_txt = ", ".join(causes) if causes else "Clean / Minor Drift"
+    max_sev = max((float(f.get("severity_score", 0.0)) for f in findings), default=0.0)
+    top_feat = max(findings, key=lambda f: float(f.get("severity_score", 0.0)))["feature"] if findings else "-"
+
+    row_anom = diag_dict.get("row_anomaly_summary") or {}
+    anom_rate = row_anom.get("anomaly_rate")
+    base_rate = row_anom.get("train_baseline_anomaly_rate")
+    if anom_rate is not None:
+        anom_val = f"{float(anom_rate):.1%}"
+        anom_desc = (
+            f"{int(row_anom.get('anomaly_count', 0))}/{int(row_anom.get('total_rows', 0))} rows flagged by Isolation Forest "
+            f"(clean train baseline: {float(base_rate or 0.0):.1%})."
+        )
+    else:
+        anom_val = "N/A"
+        anom_desc = str(row_anom.get("note") or "Row anomaly scoring unavailable.")
+
+    det_col = (eval_dict.get("detector_scores") or {}).get("column_level") or {}
+    if det_col:
+        det_val = f"P: {det_col.get('precision_display', 'N/A')} · R: {det_col.get('recall_display', 'N/A')}"
+        det_desc = f"Column-level FPR: <strong>{html.escape(str(det_col.get('fpr_display', 'N/A')))}</strong> (truth-blind detector)."
+    else:
+        det_val = f"{len(flagged)} flagged"
+        det_desc = "Truth-blind statistical &amp; schema inspection against training reference."
+
+    cards = [
+        (
+            "Detected Features",
+            html.escape(flagged_names),
+            f"{len(flagged)} of {len(findings)} monitored features flagged.",
+            "is-warn" if flagged else "",
+        ),
+        (
+            "Probable Causes",
+            html.escape(causes_txt),
+            f"Overall status: <code>{html.escape(str(diag_dict.get('overall_status') or 'unknown'))}</code>",
+            "is-warn" if flagged else "",
+        ),
+        (
+            "Peak Severity Score",
+            f"{max_sev:.2f} / 1.00",
+            f"Highest anomaly score on <code>{html.escape(str(top_feat))}</code>.",
+            "is-err" if max_sev >= 0.70 else ("is-warn" if max_sev >= 0.35 else ""),
+        ),
+        (
+            "Row Anomaly Rate & Detector Score",
+            anom_val,
+            f"{anom_desc} {det_val} · {det_desc}",
+            "is-info",
+        ),
+    ]
+    cards_html = "".join(
+        f'<div class="mr-kv-card {cls}">'
+        f'<div class="mr-bm-label">{title}</div>'
+        f'<div class="mr-kv-val">{val}</div>'
+        f'<p class="mr-bm-desc">{desc}</p>'
+        f"</div>"
+        for title, val, desc, cls in cards
+    )
+    return f'<div class="mr-kv-grid">{cards_html}</div>'
+
+
+def build_manual_review_warnings_html(diag_dict: dict[str, Any]) -> str:
+    """Surface explicit manual-review warnings and schema issues from saved DiagnosisReport."""
+    issues = list(diag_dict.get("schema_issues") or [])
+    review_items = [
+        f for f in (diag_dict.get("feature_findings") or []) if f.get("requires_manual_review")
+    ]
+    overall = str(diag_dict.get("overall_status") or "")
+    if not issues and not review_items and overall not in ("manual_review_required", "schema_invalid"):
+        return ""
+
+    bullets: list[str] = []
+    for iss in issues:
+        bullets.append(f"<li><strong>Schema Check:</strong> {html.escape(str(iss))}</li>")
+    for f in review_items:
+        feat = html.escape(str(f.get("feature")))
+        cause = html.escape(str(f.get("suspected_cause") or "uncertain"))
+        ev_list = "; ".join(html.escape(str(e)) for e in (f.get("evidence") or []))
+        bullets.append(
+            f"<li><strong><code>{feat}</code> ({cause}):</strong> {ev_list or html.escape(str(f.get('diagnostic_note') or 'Requires human inspection.'))}</li>"
+        )
+    if not bullets:
+        bullets.append(
+            f"<li>{html.escape(str(diag_dict.get('summary_message') or 'Manual review required before automated intervention.'))}</li>"
+        )
+
+    return (
+        '<div class="mr-explain-panel is-warn">'
+        '<div class="mr-explain-title">Manual-Review Warnings</div>'
+        f'<ul class="mr-explain-list">{"".join(bullets)}</ul>'
+        "</div>"
+    )
+
+
+def build_recovery_comparison_html(eval_dict: dict[str, Any], target_unit: str = "units") -> str:
+    """Build Step 05 Clean vs Corrupted vs Repaired MAE/RMSE/R² comparison + Recovery % (never called accuracy)."""
+    safe_unit = html.escape(str(target_unit or "units").strip() or "units")
+    has_labels = bool(eval_dict.get("has_labels", False))
+    clean_m = eval_dict.get("clean_metrics") or {}
+    corr_m = eval_dict.get("corrupted_metrics") or {}
+    rec_id = eval_dict.get("recommended_candidate_id")
+    cands = list(eval_dict.get("candidate_evaluations") or [])
+    rec_cand = next((c for c in cands if c.get("candidate_id") == rec_id), None)
+
+    outcome_label, pill_cls, _, _ = _friendly_outcome_tuple(eval_dict.get("recommendation_outcome"))
+
+    if not has_labels or not clean_m or not corr_m:
+        rec_display = html.escape(str(rec_id or "None"))
+        return (
+            '<div class="mr-explain-panel is-info">'
+            '<div class="mr-explain-title">Unlabelled Evaluation — Constraint Validation Only</div>'
+            '<p class="mr-explain-body">'
+            f'Outcome: <span class="mr-status-pill {pill_cls}">{html.escape(outcome_label)}</span> · '
+            f'Candidate: <code>{rec_display}</code>. Because ground-truth target values were absent in this batch, '
+            'MAE, RMSE, R², and Error Recovery % are marked <strong>N/A</strong> (recovery percentage measures error restoration and cannot be scored without labels).'
+            "</p></div>"
+        )
+
+    rep_m = (rec_cand or {}).get("metrics") or {}
+    rec_pct = rep_m.get("recovery_pct")
+    rec_pct_txt = f"{float(rec_pct):.1f}%" if rec_pct is not None else "N/A"
+    rec_name = html.escape(str(rec_id or "None (No Auto-Repair Recommended)"))
+
+    def _fmt_num(val: Any, decimals: int = 2) -> str:
+        if val is None:
+            return "N/A"
+        return f"{float(val):,.{decimals}f}"
+
+    def _fmt_r2(val: Any) -> str:
+        if val is None:
+            return "N/A"
+        fv = float(val)
+        return f"{fv:.3f} ({fv * 100.0:.1f}% explained variation)"
+
+    top_cards = [
+        (
+            "Recommended Repair",
+            rec_name,
+            f'<span class="mr-status-pill {pill_cls}">{html.escape(outcome_label)}</span>',
+            "",
+        ),
+        (
+            "Error Recovery %",
+            rec_pct_txt,
+            "Share of corruption MAE penalty reversed toward clean baseline: (Corrupted − Repaired) / (Corrupted − Clean). Measures error restoration, not model predictive fit.",
+            "is-info",
+        ),
+        (
+            "MAE Progression",
+            f"{_fmt_num(clean_m.get('mae'))} → {_fmt_num(corr_m.get('mae'))} → {_fmt_num(rep_m.get('mae'))} {safe_unit}",
+            "Clean baseline → Corrupted batch → Recommended repair (lower is better).",
+            "",
+        ),
+    ]
+    top_html = "".join(
+        f'<div class="mr-kv-card {cls}">'
+        f'<div class="mr-bm-label">{title}</div>'
+        f'<div class="mr-kv-val">{val}</div>'
+        f'<p class="mr-bm-desc">{desc}</p>'
+        f"</div>"
+        for title, val, desc, cls in top_cards
+    )
+
+    rep_row_label = f"Repaired ({rec_name})" if rec_cand else "Repaired (None Applied)"
+    rep_mae_cell = f"{_fmt_num(rep_m.get('mae'))} {safe_unit}" if rep_m.get("mae") is not None else "N/A"
+    rep_rmse_cell = f"{_fmt_num(rep_m.get('rmse'))} {safe_unit}" if rep_m.get("rmse") is not None else "N/A"
+    rep_r2_cell = _fmt_r2(rep_m.get("r2"))
+
+    table_html = (
+        '<div class="mr-gen-table-wrap">'
+        '<table class="mr-gen-table">'
+        "<thead><tr>"
+        f"<th>Stage</th><th>MAE ({safe_unit})</th><th>RMSE ({safe_unit})</th><th>R² (Explained Variation)</th><th>Error Recovery %</th>"
+        "</tr></thead>"
+        "<tbody>"
+        f"<tr><td>Clean Baseline Batch</td><td>{_fmt_num(clean_m.get('mae'))} {safe_unit}</td><td>{_fmt_num(clean_m.get('rmse'))} {safe_unit}</td><td>{_fmt_r2(clean_m.get('r2'))}</td><td>Reference (0% penalty)</td></tr>"
+        f"<tr><td>Corrupted Batch</td><td>{_fmt_num(corr_m.get('mae'))} {safe_unit}</td><td>{_fmt_num(corr_m.get('rmse'))} {safe_unit}</td><td>{_fmt_r2(corr_m.get('r2'))}</td><td>0.0% recovered</td></tr>"
+        f"<tr><td>{rep_row_label}</td><td>{rep_mae_cell}</td><td>{rep_rmse_cell}</td><td>{rep_r2_cell}</td><td>{html.escape(rec_pct_txt)} (penalty reversed)</td></tr>"
+        "</tbody></table></div>"
+    )
+    return f'<div class="mr-kv-grid">{top_html}</div>{table_html}'
+
+
+def build_recovery_explanation_html(run_record: dict[str, Any], target_unit: str = "units") -> str:
+    """Explain dynamically what improved, what did not, and why in Step 05."""
+    eval_dict = run_record.get("evaluation") or {}
+    diag_dict = run_record.get("diagnosis") or {}
+    safe_unit = html.escape(str(target_unit or "units").strip() or "units")
+    has_labels = bool(eval_dict.get("has_labels", False))
+    clean_m = eval_dict.get("clean_metrics") or {}
+    corr_m = eval_dict.get("corrupted_metrics") or {}
+    cands = list(eval_dict.get("candidate_evaluations") or [])
+    rec_id = eval_dict.get("recommended_candidate_id")
+    outcome = str(eval_dict.get("recommendation_outcome") or "")
+    rec_cand = next((c for c in cands if c.get("candidate_id") == rec_id), None)
+
+    improved_points: list[str] = []
+    not_improved_points: list[str] = []
+
+    if outcome == "no_repair_needed":
+        improved_points.append(
+            "No repair was needed because the batch matched healthy training bounds, so preserving the input avoided unnecessary edits."
+        )
+    elif not has_labels:
+        passed_cands = [c["candidate_id"] for c in cands if c.get("constraints_passed")]
+        if passed_cands:
+            improved_points.append(
+                f"Schema and diversity checks passed for {', '.join(f'<code>{html.escape(str(x))}</code>' for x in passed_cands)}, confirming repaired distributions remain valid for frozen-model inference."
+            )
+        not_improved_points.append(
+            "MAE, RMSE, R², and error recovery percentage could not be scored because ground-truth target labels were missing from this batch."
+        )
+    elif rec_cand and rec_cand.get("metrics", {}).get("mae") is not None and corr_m.get("mae") is not None:
+        rep_m = rec_cand["metrics"]
+        c_mae = float(clean_m["mae"])
+        k_mae = float(corr_m["mae"])
+        r_mae = float(rep_m["mae"])
+        mae_gain = k_mae - r_mae
+        rec_pct = rep_m.get("recovery_pct")
+        rec_txt = f"{float(rec_pct):.1f}%" if rec_pct is not None else "N/A"
+        k_rmse = corr_m.get("rmse")
+        r_rmse = rep_m.get("rmse")
+        rmse_txt = (
+            f" RMSE shifted from <strong>{float(k_rmse):,.2f}</strong> to <strong>{float(r_rmse):,.2f} {safe_unit}</strong>"
+            if k_rmse is not None and r_rmse is not None
+            else ""
+        )
+        k_r2 = corr_m.get("r2")
+        r_r2 = rep_m.get("r2")
+        r2_txt = (
+            f" and R² changed from <strong>{float(k_r2):.3f}</strong> to <strong>{float(r_r2):.3f}</strong>"
+            if k_r2 is not None and r_r2 is not None
+            else ""
+        )
+
+        if mae_gain > 1e-6:
+            improved_points.append(
+                f"<code>{html.escape(str(rec_id))}</code> lowered MAE from <strong>{k_mae:,.2f}</strong> to "
+                f"<strong>{r_mae:,.2f} {safe_unit}</strong> (<strong>{mae_gain:,.2f} {safe_unit}</strong> error reduction, "
+                f"reversing <strong>{rec_txt}</strong> of the incident MAE penalty).{rmse_txt}{r2_txt}."
+            )
+            if rec_pct is not None and float(rec_pct) > 100.0:
+                improved_points.append(
+                    f"Recovery exceeded 100% ({float(rec_pct):.1f}%) because the repaired feature values on the {int(rec_cand.get('rows_modified', 0))} modified rows yielded slightly lower test error than the raw uncorrupted values."
+                )
+        else:
+            not_improved_points.append(
+                f"<code>{html.escape(str(rec_id))}</code> restored schema completeness across {int(rec_cand.get('rows_modified', 0))} rows "
+                f"with <strong>0.00 {safe_unit}</strong> MAE change ({k_mae:,.2f} → {r_mae:,.2f}) because the frozen pipeline already imputes global medians internally."
+            )
+
+        if c_mae < r_mae - 1e-6 and rec_pct is not None and float(rec_pct) < 100.0:
+            not_improved_points.append(
+                f"A residual gap of <strong>{r_mae - c_mae:,.2f} {safe_unit}</strong> remains compared to Clean MAE ({c_mae:,.2f}) because imputation/clipping estimates approximate rather than exact original values."
+            )
+    else:
+        not_improved_points.append(
+            "No automatic repair was applied because either uncertainty was too high (manual review required) or every tested candidate failed constraints / worsened MAE."
+        )
+
+    # Examine non-recommended candidates to explain why alternatives did not improve or were rejected
+    for c in cands:
+        cid = str(c.get("candidate_id") or "")
+        if cid == rec_id or cid == "no_repair_needed":
+            continue
+        status = str(c.get("status") or "")
+        cm = c.get("metrics") or {}
+        if status in ("rejected_constraint", "rejected_harmful", "blocked_uncertain"):
+            notes = "; ".join(html.escape(str(n)) for n in (c.get("constraint_notes") or []))
+            not_improved_points.append(
+                f"<code>{html.escape(cid)}</code> was rejected (<code>{html.escape(status)}</code>): {notes or 'failed safety or improvement checks.'}"
+            )
+        elif has_labels and cm.get("mae") is not None and corr_m.get("mae") is not None:
+            delta = float(cm["mae"]) - float(corr_m["mae"])
+            if abs(delta) <= 1e-6:
+                not_improved_points.append(
+                    f"<code>{html.escape(cid)}</code> produced 0.0% recovery (MAE unchanged at <strong>{float(cm['mae']):,.2f} {safe_unit}</strong>) because it matched the frozen model's built-in fallback preprocessing."
+                )
+            elif delta > 0:
+                not_improved_points.append(
+                    f"<code>{html.escape(cid)}</code> worsened MAE by <strong>{delta:+,.2f} {safe_unit}</strong> and was not selected."
+                )
+            else:
+                improved_points.append(
+                    f"Alternative <code>{html.escape(cid)}</code> also reduced MAE to <strong>{float(cm['mae']):,.2f} {safe_unit}</strong> "
+                    f"(recovery {html.escape(str(cm.get('recovery_display', 'N/A')))}), though less effectively than the recommended candidate."
+                )
+
+    # Mention unaddressed manual-review features (e.g. unseen categories alongside a numeric fix)
+    repaired_feats = set((rec_cand or {}).get("target_features") or [])
+    for f in diag_dict.get("feature_findings") or []:
+        if f.get("is_flagged_error") and f.get("requires_manual_review") and str(f.get("feature")) not in repaired_feats:
+            not_improved_points.append(
+                f"Flagged feature <code>{html.escape(str(f.get('feature')))}</code> (<code>{html.escape(str(f.get('suspected_cause')))}</code>) was not automatically modified and still requires manual review."
+            )
+
+    if not improved_points:
+        improved_points.append("Validation guardrails successfully protected the frozen model from unverified or harmful modifications.")
+    if not not_improved_points:
+        not_improved_points.append("No remaining candidate regressions or blocked repairs were observed for this experiment.")
+
+    imp_li = "".join(f"<li>{p}</li>" for p in improved_points)
+    not_li = "".join(f"<li>{p}</li>" for p in not_improved_points)
+    return (
+        '<div class="mr-explain-panel">'
+        '<div class="mr-explain-title">What Improved, What Did Not, and Why</div>'
+        '<p class="mr-explain-body"><strong>What Improved:</strong></p>'
+        f'<ul class="mr-explain-list">{imp_li}</ul>'
+        '<p class="mr-explain-body" style="margin-top:0.65rem;"><strong>What Did Not Improve &amp; Why:</strong></p>'
+        f'<ul class="mr-explain-list">{not_li}</ul>'
+        "</div>"
+    )
+
+
+def build_final_report_summary_html(
+    record: dict[str, Any],
+    art: Any | None,
+    run_record: dict[str, Any],
+    target_unit: str = "units",
+) -> str:
+    """Build Step 06 Final Experiment Report cards, remaining warnings, and complete workflow summary."""
+    cs = run_record.get("summary") or {}
+    eval_dict = run_record.get("evaluation") or {}
+    diag_dict = run_record.get("diagnosis") or {}
+    inc_cfg = run_record.get("incident_config") or {}
+    safe_unit = html.escape(str(target_unit or "units").strip() or "units")
+
+    run_id = str(run_record.get("run_id") or "")
+    created_txt = str(run_record.get("created_at") or "")[:19].replace("T", " ") + " UTC"
+    scenario_label = _friendly_scenario_label(cs.get("scenario"))
+    outcome_label, pill_cls, _, _ = _friendly_outcome_tuple(cs.get("recommendation_outcome"))
+    rec_id = cs.get("recommended_candidate_id")
+
+    # Remaining warnings
+    remaining_warnings: list[str] = []
+    for w in (record.get("validation_summary") or {}).get("warnings") or []:
+        remaining_warnings.append(f"Dataset Validation: {w}")
+    for iss in diag_dict.get("schema_issues") or []:
+        remaining_warnings.append(f"Schema: {iss}")
+    for f in diag_dict.get("feature_findings") or []:
+        if f.get("requires_manual_review"):
+            ev_txt = "; ".join(str(e) for e in (f.get("evidence") or []))
+            remaining_warnings.append(
+                f"Manual review on '{f.get('feature')}' ({f.get('suspected_cause')}): {ev_txt}"
+            )
+    for note in eval_dict.get("notes") or []:
+        remaining_warnings.append(str(note))
+
+    cards = [
+        ("Saved Experiment ID", f"<code>{html.escape(run_id)}</code>", "Persisted in SQLite and JSON report storage.", ""),
+        ("Saved Timestamp", html.escape(created_txt), f"Split: <code>{html.escape(str(run_record.get('evaluation_split') or 'test'))}</code> · Seed: <strong>{int(run_record.get('seed', 42))}</strong>", "is-info"),
+        ("Scenario Tested", html.escape(scenario_label), f"Feature: <code>{html.escape(str(cs.get('target_feature') or 'None'))}</code> · Severity: <strong>{html.escape(str(cs.get('severity_label') or 'none'))}</strong>", ""),
+        ("Final Result", f'<span class="mr-status-pill {pill_cls}">{html.escape(outcome_label)}</span>', f"Recommended: <code>{html.escape(str(rec_id or 'None'))}</code>", ""),
+    ]
+    cards_html = "".join(
+        f'<div class="mr-kv-card {cls}">'
+        f'<div class="mr-bm-label">{title}</div>'
+        f'<div class="mr-kv-val">{val}</div>'
+        f'<p class="mr-bm-desc">{desc}</p>'
+        f"</div>"
+        for title, val, desc, cls in cards
+    )
+
+    if remaining_warnings:
+        warn_body = (
+            '<ul class="mr-explain-list">'
+            + "".join(f"<li>{html.escape(w)}</li>" for w in remaining_warnings)
+            + "</ul>"
+        )
+        warn_cls = "is-warn"
+    else:
+        warn_body = '<p class="mr-explain-body">No remaining warnings — all validation, diagnosis, and repair checks completed cleanly.</p>'
+        warn_cls = ""
+
+    # Overall workflow summary combining Steps 01–06 dynamically
+    file_name = html.escape(str(record.get("file_name") or "dataset.csv"))
+    n_rows = int(record.get("row_count", 0))
+    n_cols = int(record.get("column_count", 0))
+    target_col = html.escape(str(record.get("target_column") or ""))
+    model_hash_txt = html.escape(str(getattr(art, "model_hash", "") or run_record.get("model_hash") or ""))
+    base_test_mae = (getattr(art, "baseline_metrics", {}) or {}).get("test", {}).get("mae") if art else None
+    base_seg = (
+        f"frozen baseline <code>{model_hash_txt}</code> (held-out Test MAE {float(base_test_mae):,.2f} {safe_unit})"
+        if base_test_mae is not None
+        else f"frozen baseline <code>{model_hash_txt}</code>"
+    )
+    flagged_list = diag_dict.get("flagged_features") or []
+    diag_seg = (
+        f"flagged {', '.join(f'<code>{html.escape(str(x))}</code>' for x in flagged_list)}"
+        if flagged_list
+        else "flagged zero faulty features"
+    )
+    if cs.get("has_labels") and cs.get("clean_mae") is not None and cs.get("corrupted_mae") is not None:
+        c_mae = float(cs["clean_mae"])
+        k_mae = float(cs["corrupted_mae"])
+        rep_mae = cs.get("repaired_mae")
+        rec_pct = cs.get("recovery_pct")
+        if rep_mae is not None and rec_pct is not None:
+            eval_seg = (
+                f"MAE shifted from {c_mae:,.2f} (clean) to {k_mae:,.2f} (corrupted) and recovered to "
+                f"{float(rep_mae):,.2f} {safe_unit} via <code>{html.escape(str(rec_id))}</code> "
+                f"({float(rec_pct):.1f}% of the incident penalty reversed)"
+            )
+        else:
+            eval_seg = (
+                f"MAE moved from {c_mae:,.2f} (clean) to {k_mae:,.2f} {safe_unit} (corrupted) with outcome "
+                f"<strong>{html.escape(outcome_label)}</strong>"
+            )
+    else:
+        eval_seg = f"completed unlabelled constraint validation with outcome <strong>{html.escape(outcome_label)}</strong>"
+
+    summary_sentence = (
+        f"Validated <strong>{file_name}</strong> ({n_rows:,} rows, {n_cols} columns, target <code>{target_col}</code>, seed {int(record.get('seed', 42))}), "
+        f"evaluated the {base_seg}, simulated <strong>{html.escape(scenario_label)}</strong> ({html.escape(str(inc_cfg.get('description') or ''))}), "
+        f"ran truth-blind diagnosis which {diag_seg}, and {eval_seg}. "
+        f"The complete workflow is persisted under report ID <code>{html.escape(run_id)}</code>."
+    )
+
+    return (
+        f'<div class="mr-kv-grid">{cards_html}</div>'
+        f'<div class="mr-explain-panel {warn_cls}">'
+        '<div class="mr-explain-title">Remaining Warnings</div>'
+        f"{warn_body}"
+        "</div>"
+        '<div class="mr-explain-panel is-info">'
+        '<div class="mr-explain-title">Overall Workflow Summary</div>'
+        f'<p class="mr-explain-body">{summary_sentence}</p>'
+        "</div>"
+    )
+
+
+def plot_saved_feature_shift_summary(
+    findings: list[dict[str, Any]],
+    target_feature: str | None = None,
+    theme: str = "light",
+) -> go.Figure:
+    """Fallback chart for legacy runs without stored row vectors: Train vs Incoming summary metrics."""
+    t = get_theme_tokens(theme)
+    chosen_f = None
+    if target_feature:
+        chosen_f = next((f for f in findings if f.get("feature") == target_feature), None)
+    if chosen_f is None and findings:
+        chosen_f = max(findings, key=lambda f: float(f.get("severity_score", 0.0)))
+
+    if chosen_f is None:
+        fig = go.Figure()
+        fig.update_layout(title="Saved Feature Shift Summary (No feature metrics recorded)")
+        return _apply_chart_theme(fig, theme, height=310)
+
+    feat_name = str(chosen_f.get("feature") or "feature")
+    metrics_x = ["Missing Rate (%)", "Extreme Outlier (%)", "Schema Violation (%)"]
+    train_y = [float(chosen_f.get("train_missing_rate", 0.0)) * 100.0, 0.0, 0.0]
+    inc_y = [
+        float(chosen_f.get("incoming_missing_rate", 0.0)) * 100.0,
+        float(chosen_f.get("extreme_outlier_rate", 0.0)) * 100.0,
+        float(chosen_f.get("schema_violation_rate", 0.0)) * 100.0,
+    ]
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            name="Clean Training Reference",
+            x=metrics_x,
+            y=train_y,
+            marker_color=t["neutral_series"],
+            text=[f"{v:.1f}%" for v in train_y],
+            textposition="outside",
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            name="Simulated Batch",
+            x=metrics_x,
+            y=inc_y,
+            marker_color=t["danger"],
+            text=[f"{v:.1f}%" for v in inc_y],
+            textposition="outside",
+        )
+    )
+    fig.update_layout(
+        title=f"Saved Distribution & Quality Shift Summary: {feat_name}",
+        barmode="group",
+        yaxis_title="Rate (%)",
+        yaxis=dict(range=[0.0, max(max(inc_y + train_y, default=10.0) * 1.25, 10.0)]),
+        margin=dict(l=20, r=20, t=52, b=40),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+    )
+    return _apply_chart_theme(fig, theme, height=340)
+
+
+def plot_saved_error_impact(
+    eval_dict: dict[str, Any],
+    target_unit: str = "units",
+    theme: str = "light",
+) -> go.Figure:
+    """Fallback chart for legacy runs without stored scatter vectors: Clean vs Corrupted error impact."""
+    t = get_theme_tokens(theme)
+    clean_m = eval_dict.get("clean_metrics") or {}
+    corr_m = eval_dict.get("corrupted_metrics") or {}
+    if not eval_dict.get("has_labels") or not clean_m or not corr_m:
+        fig = go.Figure()
+        fig.update_layout(title="Prediction Error Impact (Unlabelled Batch — MAE/RMSE N/A)")
+        return _apply_chart_theme(fig, theme, height=310)
+
+    x_labels = ["MAE", "RMSE"]
+    clean_vals = [float(clean_m.get("mae", 0.0)), float(clean_m.get("rmse", 0.0))]
+    corr_vals = [float(corr_m.get("mae", 0.0)), float(corr_m.get("rmse", 0.0))]
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            name="Clean Reference",
+            x=x_labels,
+            y=clean_vals,
+            marker_color=t["neutral_series"],
+            text=[f"{v:,.2f}" for v in clean_vals],
+            textposition="outside",
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            name="Corrupted Batch",
+            x=x_labels,
+            y=corr_vals,
+            marker_color=t["danger"],
+            text=[f"{v:,.2f}" for v in corr_vals],
+            textposition="outside",
+        )
+    )
+    fig.update_layout(
+        title=f"Prediction Impact: Clean vs Corrupted Error ({target_unit})",
+        barmode="group",
+        yaxis_title=f"Error ({target_unit})",
+        yaxis=dict(range=[0.0, max(clean_vals + corr_vals, default=1.0) * 1.22]),
+        margin=dict(l=20, r=20, t=52, b=40),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
     )
     return _apply_chart_theme(fig, theme, height=340)

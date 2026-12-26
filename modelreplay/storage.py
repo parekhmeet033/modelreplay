@@ -124,8 +124,24 @@ def init_db(db_path: Path | str = DEFAULT_DB_PATH) -> None:
                 """
             )
             _ensure_column(conn, "experiment_runs", "user_id", "TEXT NOT NULL DEFAULT ''")
+            _ensure_column(conn, "experiment_runs", "dataset_id", "TEXT NOT NULL DEFAULT ''")
             _ensure_column(conn, "uploaded_datasets", "user_id", "TEXT NOT NULL DEFAULT ''")
             _ensure_column(conn, "uploaded_datasets", "validation_json", "TEXT NOT NULL DEFAULT '{}'")
+            _ensure_column(conn, "uploaded_datasets", "baseline_model_hash", "TEXT NOT NULL DEFAULT ''")
+            _ensure_column(conn, "uploaded_datasets", "baseline_model_version", "TEXT NOT NULL DEFAULT ''")
+            _ensure_column(conn, "uploaded_datasets", "baseline_created_at", "TEXT NOT NULL DEFAULT ''")
+            _ensure_column(conn, "auth_sessions", "detail_run_id", "TEXT")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS experiment_visual_artifacts (
+                    run_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL DEFAULT '',
+                    dataset_id TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    visual_json TEXT NOT NULL
+                )
+                """
+            )
             conn.commit()
     except sqlite3.DatabaseError as exc:
         raise StorageError(f"Experiment database '{path}' is unreadable or corrupted: {exc}") from exc
@@ -143,6 +159,7 @@ def build_run_record(
     policy_dict: dict[str, Any],
     evaluation_dict: dict[str, Any],
     user_id: str = "",
+    dataset_id: str | None = None,
 ) -> dict[str, Any]:
     """Assemble a complete reproducible JSON-serializable experiment record."""
     run_id = f"mr_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}_{uuid.uuid4().hex[:6]}"
@@ -163,6 +180,7 @@ def build_run_record(
     return {
         "run_id": run_id,
         "user_id": str(user_id),
+        "dataset_id": str(dataset_id or ""),
         "created_at": created_at,
         "dataset_hash": dataset_hash,
         "model_hash": model_hash,
@@ -201,22 +219,24 @@ def save_run(
     s = record["summary"]
     payload_str = json.dumps(record, indent=2)
     owner_id = str(record.get("user_id", ""))
+    dataset_id = str(record.get("dataset_id", ""))
 
     try:
         with closing(_connect(path)) as conn:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO experiment_runs (
-                    run_id, user_id, created_at, dataset_hash, model_hash, model_version,
+                    run_id, user_id, dataset_id, created_at, dataset_hash, model_hash, model_version,
                     evaluation_split, seed, scenario, target_feature, severity_label,
                     has_labels, clean_mae, corrupted_mae, repaired_mae, recovery_pct,
                     recommended_candidate_id, recommendation_outcome, overall_diagnosis_status,
                     runtime_seconds, payload_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     record["run_id"],
                     owner_id,
+                    dataset_id,
                     record["created_at"],
                     record["dataset_hash"],
                     record["model_hash"],
@@ -264,7 +284,7 @@ def list_runs(
             if user_id is not None:
                 rows = conn.execute(
                     """
-                    SELECT payload_json FROM experiment_runs
+                    SELECT dataset_id, payload_json FROM experiment_runs
                     WHERE user_id = ?
                     ORDER BY created_at DESC
                     LIMIT ?
@@ -274,7 +294,7 @@ def list_runs(
             else:
                 rows = conn.execute(
                     """
-                    SELECT payload_json FROM experiment_runs
+                    SELECT dataset_id, payload_json FROM experiment_runs
                     ORDER BY created_at DESC
                     LIMIT ?
                     """,
@@ -282,7 +302,11 @@ def list_runs(
                 ).fetchall()
         records = []
         for row in rows:
-            records.append(json.loads(row["payload_json"]))
+            rec = json.loads(row["payload_json"])
+            row_ds_id = str(row["dataset_id"] or "")
+            if row_ds_id and not rec.get("dataset_id"):
+                rec["dataset_id"] = row_ds_id
+            records.append(rec)
         return records, None
     except (StorageError, sqlite3.DatabaseError, json.JSONDecodeError, KeyError) as exc:
         return [], f"Experiment history database '{path.name}' is corrupted or unreadable: {exc}"
@@ -297,19 +321,82 @@ def get_run(
     if not path.exists():
         return None
     try:
+        init_db(path)
         with closing(_connect(path)) as conn:
             if user_id is not None:
                 row = conn.execute(
-                    "SELECT payload_json FROM experiment_runs WHERE run_id = ? AND user_id = ?",
+                    "SELECT dataset_id, payload_json FROM experiment_runs WHERE run_id = ? AND user_id = ?",
                     (run_id, str(user_id)),
                 ).fetchone()
             else:
                 row = conn.execute(
-                    "SELECT payload_json FROM experiment_runs WHERE run_id = ?",
+                    "SELECT dataset_id, payload_json FROM experiment_runs WHERE run_id = ?",
                     (run_id,),
                 ).fetchone()
-        return json.loads(row["payload_json"]) if row else None
-    except (sqlite3.DatabaseError, json.JSONDecodeError):
+        if not row:
+            return None
+        rec = json.loads(row["payload_json"])
+        row_ds_id = str(row["dataset_id"] or "")
+        if row_ds_id and not rec.get("dataset_id"):
+            rec["dataset_id"] = row_ds_id
+        return rec
+    except (StorageError, sqlite3.DatabaseError, json.JSONDecodeError):
+        return None
+
+
+def save_run_visual_artifacts(
+    run_id: str,
+    visual_data: dict[str, Any],
+    *,
+    user_id: str = "",
+    dataset_id: str = "",
+    db_path: Path | str = DEFAULT_DB_PATH,
+) -> None:
+    """Persist lightweight visual plot arrays for a saved run without touching report JSON."""
+    path = Path(db_path)
+    init_db(path)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    payload_str = json.dumps(visual_data)
+    try:
+        with closing(_connect(path)) as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO experiment_visual_artifacts (
+                    run_id, user_id, dataset_id, created_at, visual_json
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (str(run_id), str(user_id), str(dataset_id), now_iso, payload_str),
+            )
+            conn.commit()
+    except sqlite3.DatabaseError as exc:
+        raise StorageError(f"Failed to save run visual artifacts: {exc}") from exc
+
+
+def get_run_visual_artifacts(
+    run_id: str,
+    *,
+    db_path: Path | str = DEFAULT_DB_PATH,
+    user_id: str | None = None,
+) -> dict[str, Any] | None:
+    """Load persisted workflow plot arrays for a saved run, if available."""
+    path = Path(db_path)
+    if not path.exists():
+        return None
+    try:
+        init_db(path)
+        with closing(_connect(path)) as conn:
+            if user_id is not None:
+                row = conn.execute(
+                    "SELECT visual_json FROM experiment_visual_artifacts WHERE run_id = ? AND user_id = ?",
+                    (str(run_id), str(user_id)),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT visual_json FROM experiment_visual_artifacts WHERE run_id = ?",
+                    (str(run_id),),
+                ).fetchone()
+        return json.loads(row["visual_json"]) if row else None
+    except (StorageError, sqlite3.DatabaseError, json.JSONDecodeError):
         return None
 
 
@@ -455,17 +542,24 @@ def save_uploaded_dataset(
     try:
         with closing(_connect(path)) as conn:
             existing = conn.execute(
-                "SELECT uploaded_at FROM uploaded_datasets WHERE dataset_id = ?",
+                """
+                SELECT uploaded_at, baseline_model_hash, baseline_model_version, baseline_created_at
+                FROM uploaded_datasets WHERE dataset_id = ?
+                """,
                 (dataset_id,),
             ).fetchone()
             uploaded_at = existing["uploaded_at"] if existing else now_iso
+            base_hash = str(existing["baseline_model_hash"] or "") if existing else ""
+            base_ver = str(existing["baseline_model_version"] or "") if existing else ""
+            base_created = str(existing["baseline_created_at"] or "") if existing else ""
             conn.execute(
                 """
                 INSERT OR REPLACE INTO uploaded_datasets (
                     dataset_id, user_id, file_name, dataset_hash, target_column, date_column,
                     seed, row_count, column_count, schema_json, validation_json, file_path,
-                    uploaded_at, last_analyzed_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    uploaded_at, last_analyzed_at,
+                    baseline_model_hash, baseline_model_version, baseline_created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     dataset_id,
@@ -482,6 +576,9 @@ def save_uploaded_dataset(
                     stored_filename,
                     uploaded_at,
                     now_iso,
+                    base_hash,
+                    base_ver,
+                    base_created,
                 ),
             )
             conn.commit()
@@ -503,11 +600,15 @@ def save_uploaded_dataset(
         "file_path": stored_filename,
         "uploaded_at": uploaded_at,
         "last_analyzed_at": now_iso,
+        "baseline_model_hash": base_hash,
+        "baseline_model_version": base_ver,
+        "baseline_created_at": base_created,
     }
 
 
 def _row_to_dataset_record(row: sqlite3.Row) -> dict[str, Any]:
-    raw_val = row["validation_json"] if "validation_json" in row.keys() else "{}"
+    keys = row.keys()
+    raw_val = row["validation_json"] if "validation_json" in keys else "{}"
     validation_summary = json.loads(raw_val) if raw_val else {}
     return {
         "dataset_id": row["dataset_id"],
@@ -524,6 +625,9 @@ def _row_to_dataset_record(row: sqlite3.Row) -> dict[str, Any]:
         "file_path": row["file_path"],
         "uploaded_at": row["uploaded_at"],
         "last_analyzed_at": row["last_analyzed_at"],
+        "baseline_model_hash": str(row["baseline_model_hash"] or "") if "baseline_model_hash" in keys else "",
+        "baseline_model_version": str(row["baseline_model_version"] or "") if "baseline_model_version" in keys else "",
+        "baseline_created_at": str(row["baseline_created_at"] or "") if "baseline_created_at" in keys else "",
     }
 
 
@@ -544,7 +648,8 @@ def list_uploaded_datasets(
                     """
                     SELECT dataset_id, user_id, file_name, dataset_hash, target_column, date_column,
                            seed, row_count, column_count, schema_json, validation_json, file_path,
-                           uploaded_at, last_analyzed_at
+                           uploaded_at, last_analyzed_at,
+                           baseline_model_hash, baseline_model_version, baseline_created_at
                     FROM uploaded_datasets
                     WHERE user_id = ?
                     ORDER BY last_analyzed_at DESC
@@ -557,7 +662,8 @@ def list_uploaded_datasets(
                     """
                     SELECT dataset_id, user_id, file_name, dataset_hash, target_column, date_column,
                            seed, row_count, column_count, schema_json, validation_json, file_path,
-                           uploaded_at, last_analyzed_at
+                           uploaded_at, last_analyzed_at,
+                           baseline_model_hash, baseline_model_version, baseline_created_at
                     FROM uploaded_datasets
                     ORDER BY last_analyzed_at DESC
                     LIMIT ?
@@ -585,7 +691,8 @@ def get_uploaded_dataset(
                     """
                     SELECT dataset_id, user_id, file_name, dataset_hash, target_column, date_column,
                            seed, row_count, column_count, schema_json, validation_json, file_path,
-                           uploaded_at, last_analyzed_at
+                           uploaded_at, last_analyzed_at,
+                           baseline_model_hash, baseline_model_version, baseline_created_at
                     FROM uploaded_datasets
                     WHERE dataset_id = ? AND user_id = ?
                     """,
@@ -596,7 +703,8 @@ def get_uploaded_dataset(
                     """
                     SELECT dataset_id, user_id, file_name, dataset_hash, target_column, date_column,
                            seed, row_count, column_count, schema_json, validation_json, file_path,
-                           uploaded_at, last_analyzed_at
+                           uploaded_at, last_analyzed_at,
+                           baseline_model_hash, baseline_model_version, baseline_created_at
                     FROM uploaded_datasets
                     WHERE dataset_id = ?
                     """,
@@ -605,6 +713,247 @@ def get_uploaded_dataset(
         return _row_to_dataset_record(row) if row else None
     except (StorageError, sqlite3.DatabaseError, json.JSONDecodeError):
         return None
+
+
+def link_dataset_baseline(
+    dataset_id: str,
+    *,
+    model_hash: str,
+    model_version: str = "",
+    created_at: str = "",
+    db_path: Path | str = DEFAULT_DB_PATH,
+    user_id: str | None = None,
+) -> None:
+    """Persist the frozen baseline model association on an uploaded dataset record."""
+    if not dataset_id or not model_hash:
+        return
+    path = Path(db_path)
+    if not path.exists():
+        return
+    try:
+        init_db(path)
+        with closing(_connect(path)) as conn:
+            if user_id is not None:
+                conn.execute(
+                    """
+                    UPDATE uploaded_datasets
+                    SET baseline_model_hash = ?,
+                        baseline_model_version = ?,
+                        baseline_created_at = ?
+                    WHERE dataset_id = ? AND user_id = ?
+                    """,
+                    (str(model_hash), str(model_version), str(created_at), str(dataset_id), str(user_id)),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE uploaded_datasets
+                    SET baseline_model_hash = ?,
+                        baseline_model_version = ?,
+                        baseline_created_at = ?
+                    WHERE dataset_id = ?
+                    """,
+                    (str(model_hash), str(model_version), str(created_at), str(dataset_id)),
+                )
+            conn.commit()
+    except (StorageError, sqlite3.DatabaseError):
+        pass
+
+
+def reconcile_dataset_associations(
+    *,
+    db_path: Path | str = DEFAULT_DB_PATH,
+    baselines_dir: Path | str | None = None,
+    user_id: str | None = None,
+) -> dict[str, int]:
+    """Safely backfill missing SQLite dataset <-> baseline <-> experiment associations without duplicating or deleting records."""
+    path = Path(db_path)
+    if not path.exists():
+        return {"baselines_linked": 0, "runs_linked": 0}
+
+    baselines_linked = 0
+    runs_linked = 0
+    b_root = Path(baselines_dir).resolve() if baselines_dir else None
+
+    try:
+        init_db(path)
+        with closing(_connect(path)) as conn:
+            if user_id is not None:
+                ds_rows = conn.execute(
+                    """
+                    SELECT dataset_id, user_id, dataset_hash, seed, baseline_model_hash
+                    FROM uploaded_datasets WHERE user_id = ?
+                    """,
+                    (str(user_id),),
+                ).fetchall()
+            else:
+                ds_rows = conn.execute(
+                    """
+                    SELECT dataset_id, user_id, dataset_hash, seed, baseline_model_hash
+                    FROM uploaded_datasets
+                    """
+                ).fetchall()
+
+            ds_list = [dict(r) for r in ds_rows]
+
+            # 1. Backfill missing dataset <-> baseline_model_hash from existing baseline manifests on disk
+            if b_root is not None and b_root.exists():
+                for ds in ds_list:
+                    if ds.get("baseline_model_hash"):
+                        continue
+                    ds_id = str(ds["dataset_id"])
+                    manifest_path = (b_root / Path(ds_id).name / "baseline_manifest.json").resolve()
+                    if b_root not in manifest_path.parents or not manifest_path.exists():
+                        continue
+                    try:
+                        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    except Exception:
+                        continue
+                    m_hash = str(manifest.get("model_hash") or "")
+                    if not m_hash:
+                        continue
+                    m_ds_hash = manifest.get("dataset_hash")
+                    if m_ds_hash and str(m_ds_hash) != str(ds["dataset_hash"]):
+                        continue
+                    m_ver = str(manifest.get("model_version") or "")
+                    m_created = str(manifest.get("created_at") or "")
+                    conn.execute(
+                        """
+                        UPDATE uploaded_datasets
+                        SET baseline_model_hash = ?,
+                            baseline_model_version = ?,
+                            baseline_created_at = ?
+                        WHERE dataset_id = ? AND (baseline_model_hash = '' OR baseline_model_hash IS NULL)
+                        """,
+                        (m_hash, m_ver, m_created, ds_id),
+                    )
+                    ds["baseline_model_hash"] = m_hash
+                    baselines_linked += 1
+
+            # 2. Backfill missing experiment_runs.dataset_id without touching existing run payloads
+            if user_id is not None:
+                unlinked_runs = conn.execute(
+                    """
+                    SELECT run_id, user_id, dataset_hash, model_hash, seed
+                    FROM experiment_runs
+                    WHERE user_id = ? AND (dataset_id = '' OR dataset_id IS NULL)
+                    """,
+                    (str(user_id),),
+                ).fetchall()
+            else:
+                unlinked_runs = conn.execute(
+                    """
+                    SELECT run_id, user_id, dataset_hash, model_hash, seed
+                    FROM experiment_runs
+                    WHERE dataset_id = '' OR dataset_id IS NULL
+                    """
+                ).fetchall()
+
+            for run_row in unlinked_runs:
+                r_uid = str(run_row["user_id"] or "")
+                r_hash = str(run_row["dataset_hash"] or "")
+                r_mhash = str(run_row["model_hash"] or "")
+                r_seed = int(run_row["seed"])
+                user_datasets = [d for d in ds_list if str(d["user_id"] or "") == r_uid]
+                if not user_datasets:
+                    continue
+
+                matched_ds_id: str | None = None
+                if r_mhash:
+                    model_matches = [
+                        d for d in user_datasets if str(d.get("baseline_model_hash") or "") == r_mhash
+                    ]
+                    if len(model_matches) == 1:
+                        matched_ds_id = str(model_matches[0]["dataset_id"])
+
+                if matched_ds_id is None and r_hash:
+                    hash_seed_matches = [
+                        d
+                        for d in user_datasets
+                        if str(d["dataset_hash"]) == r_hash
+                        and int(d["seed"]) == r_seed
+                        and (not d.get("baseline_model_hash") or str(d["baseline_model_hash"]) == r_mhash)
+                    ]
+                    if len(hash_seed_matches) == 1:
+                        matched_ds_id = str(hash_seed_matches[0]["dataset_id"])
+
+                if matched_ds_id is None and r_hash:
+                    hash_matches = [
+                        d
+                        for d in user_datasets
+                        if str(d["dataset_hash"]) == r_hash
+                        and (not d.get("baseline_model_hash") or str(d["baseline_model_hash"]) == r_mhash)
+                    ]
+                    if len(hash_matches) == 1:
+                        matched_ds_id = str(hash_matches[0]["dataset_id"])
+
+                if matched_ds_id:
+                    conn.execute(
+                        """
+                        UPDATE experiment_runs
+                        SET dataset_id = ?
+                        WHERE run_id = ? AND (dataset_id = '' OR dataset_id IS NULL)
+                        """,
+                        (matched_ds_id, str(run_row["run_id"])),
+                    )
+                    runs_linked += 1
+
+            conn.commit()
+    except (StorageError, sqlite3.DatabaseError):
+        return {"baselines_linked": 0, "runs_linked": 0}
+
+    return {"baselines_linked": baselines_linked, "runs_linked": runs_linked}
+
+
+def filter_runs_for_dataset(
+    dataset_record: dict[str, Any],
+    all_runs: list[dict[str, Any]],
+    *,
+    model_hash: str | None = None,
+    all_user_datasets: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Return strictly the experiment runs belonging to one specific dataset profile (never mixing datasets)."""
+    target_ds_id = str(dataset_record.get("dataset_id") or "")
+    target_hash = str(dataset_record.get("dataset_hash") or "")
+    target_seed = int(dataset_record.get("seed", 42))
+    eff_model_hash = str(model_hash or dataset_record.get("baseline_model_hash") or "")
+
+    same_hash_count = 1
+    model_owner_count = 1 if eff_model_hash else 0
+    if all_user_datasets is not None:
+        same_hash_count = sum(
+            1 for d in all_user_datasets if str(d.get("dataset_hash") or "") == target_hash
+        )
+        if eff_model_hash:
+            model_owner_count = sum(
+                1
+                for d in all_user_datasets
+                if str(d.get("baseline_model_hash") or "") == eff_model_hash
+            )
+
+    matched: list[dict[str, Any]] = []
+    for run in all_runs:
+        run_ds_id = str(run.get("dataset_id") or "")
+        if run_ds_id:
+            if run_ds_id == target_ds_id:
+                matched.append(run)
+            continue
+
+        # Legacy unlinked runs (dataset_id == ""): only match strictly and unambiguously
+        run_mhash = str(run.get("model_hash") or "")
+        if eff_model_hash and run_mhash == eff_model_hash and model_owner_count <= 1:
+            matched.append(run)
+            continue
+
+        if str(run.get("dataset_hash") or "") == target_hash:
+            if eff_model_hash and run_mhash and run_mhash != eff_model_hash:
+                continue
+            if same_hash_count <= 1:
+                matched.append(run)
+            elif int(run.get("seed", -1)) == target_seed and not eff_model_hash:
+                matched.append(run)
+
+    return matched
 
 
 def load_uploaded_dataset_bytes(
@@ -925,6 +1274,7 @@ def get_auth_session(
                 "user_id": row["user_id"],
                 "active_dataset_id": row["active_dataset_id"],
                 "detail_dataset_id": row["detail_dataset_id"],
+                "detail_run_id": row["detail_run_id"] if "detail_run_id" in row.keys() else None,
                 "last_page": row["last_page"],
                 "theme": row["theme"],
                 "created_at": row["created_at"],
@@ -939,6 +1289,7 @@ def update_auth_session_context(
     *,
     active_dataset_id: str | None = None,
     detail_dataset_id: str | None = None,
+    detail_run_id: str | None = None,
     last_page: str | None = None,
     theme: str | None = None,
     db_path: Path | str = DEFAULT_DB_PATH,
@@ -958,6 +1309,7 @@ def update_auth_session_context(
                 UPDATE auth_sessions
                 SET active_dataset_id = ?,
                     detail_dataset_id = ?,
+                    detail_run_id = ?,
                     last_page = COALESCE(?, last_page),
                     theme = COALESCE(?, theme)
                 WHERE token_hash = ?
@@ -965,6 +1317,7 @@ def update_auth_session_context(
                 (
                     active_dataset_id,
                     detail_dataset_id,
+                    detail_run_id,
                     last_page,
                     ("dark" if theme == "dark" else "light") if theme else None,
                     token_hash,

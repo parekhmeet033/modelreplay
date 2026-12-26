@@ -21,8 +21,11 @@ from modelreplay.ui import (
     build_baseline_chart_note_html,
     build_baseline_metrics_html,
     build_dataset_split_summary_html,
+    build_final_report_summary_html,
     build_frozen_baseline_banner_html,
     build_generalization_analysis_html,
+    build_recovery_comparison_html,
+    build_recovery_explanation_html,
     build_residual_analysis_note_html,
     build_saved_run_metrics_html,
     plot_anomaly_gauge,
@@ -989,6 +992,170 @@ class TestUiChartsAndApp(unittest.TestCase):
         self.assertIn("Unlabelled Diagnostics Only", unlbl_out)
         self.assertIn("Unlabelled", unlbl_out)
         self.assertIn("N/A", unlbl_out)
+
+    def test_dataset_details_complete_workflow_walkthrough_and_persistence(self) -> None:
+        from unittest.mock import PropertyMock
+        import pandas as pd
+        import streamlit as st
+
+        coco_bytes = generate_coconut_market_dataset(n_rows=180, seed=42).to_csv(index=False).encode("utf-8")
+        car_bytes = (
+            pd.DataFrame(
+                [
+                    {
+                        "Brand": "Maruti" if i % 2 == 0 else "Hyundai",
+                        "Year": 2012 + (i % 10),
+                        "Selling_Price": 250000 + (i % 10) * 45000,
+                        "KM_Driven": 18000 + i * 420 if i % 10 != 0 else None,
+                        "Fuel": "Petrol" if i % 3 else "Diesel",
+                    }
+                    for i in range(120)
+                ]
+            )
+            .to_csv(index=False)
+            .encode("utf-8")
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"MODELREPLAY_ARTIFACT_DIR": tmp}):
+                at = AppTest.from_file(APP_PATH, default_timeout=30)
+                at.run()
+                _register_and_login(at, username="wf_qa", display_name="Workflow QA", password="secret123")
+                session_tok = at.session_state["auth_session_token"]
+
+                # 1. Validate, train, and run TWO different experiments on coco_wf.csv
+                at.file_uploader[0].upload("coco_wf.csv", coco_bytes, "text/csv").run()
+                next(b for b in at.button if b.label == "Validate & Update Dataset").click().run()
+                next(b for b in at.button if b.label == "Train & Freeze Baseline Model").click().run()
+
+                # Experiment A: unit_mismatch on arrivals_kg
+                at.sidebar.radio[0].set_value("Incident Simulator").run()
+                next(b for b in at.button if b.label == "Run Experiment").click().run()
+                at.sidebar.radio[0].set_value("Diagnosis & Recovery").run()
+                next(b for b in at.button if b.label == "Evaluate Repair").click().run()
+                run_id_a = at.session_state["active_experiment"]["saved_record"]["run_id"]
+
+                # Experiment B: numeric_spikes on copra_moisture_pct
+                at.sidebar.radio[0].set_value("Incident Simulator").run()
+                at.selectbox[1].set_value("numeric_spikes").run()
+                at.selectbox[2].set_value("copra_moisture_pct").run()
+                next(b for b in at.button if b.label == "Run Experiment").click().run()
+                at.sidebar.radio[0].set_value("Diagnosis & Recovery").run()
+                next(b for b in at.button if b.label == "Evaluate Repair").click().run()
+                run_id_b = at.session_state["active_experiment"]["saved_record"]["run_id"]
+
+                # 2. Validate car_pending.csv ONLY (baseline & experiments stay Pending)
+                at.sidebar.radio[0].set_value("Dataset & Baseline").run()
+                at.file_uploader[0].upload("car_pending.csv", car_bytes, "text/csv").run()
+                next(b for b in at.button if b.label == "Validate & Update Dataset").click().run()
+                self.assertFalse(at.exception)
+
+                # 3. Profile clean list shows filenames, dates, and status only
+                at.sidebar.radio[0].set_value("Profile").run()
+                self.assertFalse(at.exception)
+                self.assertEqual(len(at.dataframe), 0)
+                self.assertFalse(any("STEP 01" in m.value for m in at.markdown))
+
+                # 4. Inspect car_pending.csv -> Step 01 completed, Steps 02-06 clearly marked Pending
+                next(b for b in at.button if b.label == "car_pending.csv").click().run()
+                self.assertFalse(at.exception)
+                md_joined_pending = "\n".join(m.value for m in at.markdown)
+                for step_lbl in (
+                    "STEP 01",
+                    "STEP 02",
+                    "STEP 03",
+                    "STEP 04",
+                    "STEP 05",
+                    "STEP 06",
+                    "Dataset Upload &amp; Validation",
+                    "Baseline Training &amp; Freeze",
+                    "Incident Simulation",
+                    "Diagnosis",
+                    "Recovery &amp; Evaluation",
+                    "Final Experiment Report",
+                ):
+                    self.assertIn(step_lbl, md_joined_pending)
+                self.assertTrue(any("Baseline not trained yet." in i.value for i in at.info))
+                self.assertTrue(any("Stage 03 is pending" in i.value for i in at.info))
+
+                # 5. Return to Profile, open coco_wf.csv strictly WITHOUT retraining or rerunning experiments
+                next(b for b in at.button if b.label == "Back to Profile").click().run()
+                with (
+                    patch("modelreplay.baseline.train_baseline_model", side_effect=AssertionError("No retrain!")),
+                    patch("modelreplay.incidents.simulate_incident", side_effect=AssertionError("No rerun incident!")),
+                    patch("modelreplay.diagnosis.diagnose_batch", side_effect=AssertionError("No rerun diagnosis!")),
+                    patch("modelreplay.repair.generate_and_check_repairs", side_effect=AssertionError("No rerun repairs!")),
+                    patch("modelreplay.evaluation.evaluate_experiment", side_effect=AssertionError("No rerun eval!")),
+                ):
+                    next(b for b in at.button if b.label == "coco_wf.csv").click().run()
+                    self.assertFalse(at.exception)
+                    md_b = "\n".join(m.value for m in at.markdown)
+                    self.assertIn(run_id_b, md_b)
+                    self.assertIn("numeric_spikes", md_b)
+                    self.assertIn("copra_moisture_pct", md_b)
+                    self.assertIn("What You Did", md_b)
+                    self.assertIn("What ModelReplay Processed", md_b)
+                    self.assertIn("Actual Result", md_b)
+                    self.assertIn("Why It Matters", md_b)
+                    self.assertIn("What Improved, What Did Not, and Why", md_b)
+                    self.assertIn("Overall Workflow Summary", md_b)
+                    self.assertIn("Remaining Warnings", md_b)
+                    self.assertNotIn("recovery percentage is model accuracy", md_b.lower())
+
+                    # Switch Experiment Selector to Experiment A and check Dark mode
+                    exp_sb = next(sb for sb in at.selectbox if sb.label == "Select Saved Experiment Workflow")
+                    self.assertEqual(len(exp_sb.options), 2)
+                    opt_a = next(opt for opt in exp_sb.options if run_id_a in opt)
+                    opt_b = next(opt for opt in exp_sb.options if run_id_b in opt)
+                    self.assertNotEqual(opt_a, opt_b)
+                    exp_sb.set_value(opt_a).run()
+                    at.sidebar.toggle[0].set_value(True).run()
+                    self.assertFalse(at.exception)
+                    md_a_dark = "\n".join(m.value for m in at.markdown)
+                    self.assertIn("--mr-bg: #0B1215;", md_a_dark)
+                    self.assertIn(run_id_a, md_a_dark)
+                    self.assertIn("unit_mismatch", md_a_dark)
+                    self.assertIn("arrivals_kg", md_a_dark)
+                    self.assertIn("unit_conversion_quintal_to_kg", md_a_dark)
+                    self.assertNotIn(run_id_b, md_a_dark)
+
+                    # Simulated browser refresh restores the exact Dataset Details + selected experiment A + dark mode
+                    with patch.object(
+                        type(st.context),
+                        "cookies",
+                        new_callable=PropertyMock,
+                        return_value={"mr_session": session_tok},
+                    ):
+                        at_ref = AppTest.from_file(APP_PATH, default_timeout=30)
+                        at_ref.run()
+                        self.assertFalse(at_ref.exception)
+                        self.assertEqual(at_ref.sidebar.radio[0].value, "Profile")
+                        self.assertTrue(at_ref.sidebar.toggle[0].value)
+                        md_ref = "\n".join(m.value for m in at_ref.markdown)
+                        self.assertIn("Dataset Profile — coco_wf.csv", md_ref)
+                        self.assertIn(run_id_a, md_ref)
+                        self.assertIn("unit_mismatch", md_ref)
+
+                # Direct unit check on recovery comparison & final report HTML helpers
+                rec_dict = next(
+                    r for r in list_runs(Path(tmp) / "modelreplay.db")[0] if r["run_id"] == run_id_a
+                )
+                comp_html = build_recovery_comparison_html(rec_dict["evaluation"], target_unit="INR/quintal")
+                self.assertIn("RMSE", comp_html)
+                self.assertIn("R²", comp_html)
+                self.assertIn("Error Recovery %", comp_html)
+                self.assertNotIn("model accuracy", comp_html.lower())
+                expl_html = build_recovery_explanation_html(rec_dict, target_unit="INR/quintal")
+                self.assertIn("What Improved", expl_html)
+                self.assertIn("What Did Not Improve", expl_html)
+                rep_html = build_final_report_summary_html(
+                    {"file_name": "coco_wf.csv", "row_count": 180, "column_count": 9, "target_column": "modal_price", "seed": 42},
+                    None,
+                    rec_dict,
+                    target_unit="INR/quintal",
+                )
+                self.assertIn(run_id_a, rep_html)
+                self.assertIn("Overall Workflow Summary", rep_html)
 
 
 if __name__ == "__main__":
