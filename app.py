@@ -1,4 +1,4 @@
-"""ModelReplay — Explainable ML Failure Investigation & Recovery Lab (Streamlit UI)."""
+"""ModelReplay — Spreadsheet prediction checks (Streamlit UI)."""
 
 from __future__ import annotations
 
@@ -78,6 +78,11 @@ from modelreplay.storage import (
     touch_uploaded_dataset,
     update_auth_session_context,
 )
+from modelreplay.wording import (
+    METRIC_GUIDE, RECOVERY_GUIDE, cause, decimal_text, display_details, display_number,
+    evidence, experiment_change,
+    plain, readable_date, repair_result, run_label, saved_recovery_scope, warning_text,
+)
 from modelreplay.ui import (
     apply_custom_styles,
     build_diagnosis_highlights_html,
@@ -87,7 +92,8 @@ from modelreplay.ui import (
     build_manual_review_warnings_html,
     build_profile_dataset_meta_html,
     build_recovery_comparison_html,
-    build_recovery_explanation_html,
+    build_recovery_scale_html,
+    display_batch_label,
     friendly_batch_label,
     plot_anomaly_gauge,
     plot_diagnosis_severity,
@@ -577,6 +583,7 @@ def _validate_and_persist_dataset(
     st.session_state["splits"] = splits
     st.session_state["active_experiment"] = None
     st.session_state["confirm_reset_open"] = False
+    st.session_state["dataset_upload_version"] = st.session_state.get("dataset_upload_version", 0) + 1
     st.session_state.pop("explorer_feature", None)
 
     restored_art = (
@@ -697,7 +704,7 @@ def _render_sidebar() -> str:
 <div class="mr-brand-mark">{svg_icon("layers", size=19)}</div>
 <div>
 <div class="mr-brand-name">ModelReplay</div>
-<div class="mr-brand-sub">ML Failure & Recovery Lab</div>
+<div class="mr-brand-sub">Check spreadsheet predictions</div>
 </div>
 </div>
             """,
@@ -747,16 +754,16 @@ def _render_sidebar() -> str:
         st.toggle("Dark mode", key="dark_mode_toggle", help="Switch the lab interface and charts between Light and Dark themes.")
         st.divider()
 
-        st.caption("Workspace Telemetry")
+        st.caption("Your progress")
         ds_label = st.session_state.get("dataset_source_label")
         if ds_label:
             clean_df = st.session_state["clean_df"]
-            ds_hash = st.session_state["dataset_info"]["dataset_hash"]
+
             st.markdown(
                 f"""
 <div class="mr-sidebar-status">
 <div class="mr-sidebar-status-row"><strong>Dataset</strong><span class="mr-status-pill mr-pill-ok">Ready</span></div>
-<div>{len(clean_df)} rows · <span class="mr-mono-chip">{ds_hash}</span></div>
+<div>{html.escape(str(ds_label))} · {len(clean_df):,} rows</div>
 </div>
                 """,
                 unsafe_allow_html=True,
@@ -775,12 +782,12 @@ def _render_sidebar() -> str:
         art: BaselineArtifact | None = st.session_state.get("baseline_artifact")
         if art is not None:
             test_mae = art.baseline_metrics["test"]["mae"]
-            test_r2 = art.baseline_metrics["test"]["r2"]
+
             st.markdown(
                 f"""
 <div class="mr-sidebar-status">
 <div class="mr-sidebar-status-row"><strong>Baseline</strong><span class="mr-status-pill mr-pill-ok">Frozen</span></div>
-<div>MAE {test_mae:.2f} · R2 {test_r2:.3f} · <span class="mr-mono-chip">{art.model_hash}</span></div>
+<div>Average test error · {display_number(test_mae)} {html.escape(str(art.schema.target_unit))}</div>
 </div>
                 """,
                 unsafe_allow_html=True,
@@ -790,7 +797,7 @@ def _render_sidebar() -> str:
                 """
 <div class="mr-sidebar-status">
 <div class="mr-sidebar-status-row"><strong>Baseline</strong><span class="mr-status-pill mr-pill-warn">Untrained</span></div>
-<div>Train or load artifact</div>
+<div>Train or load a model</div>
 </div>
                 """,
                 unsafe_allow_html=True,
@@ -804,7 +811,7 @@ def _render_sidebar() -> str:
                 f"""
 <div class="mr-sidebar-status">
 <div class="mr-sidebar-status-row"><strong>Experiment</strong><span class="mr-status-pill {pill_cls}">{saved_tag}</span></div>
-<div>Scenario: <code>{exp['truth'].scenario}</code></div>
+<div>{html.escape(plain(exp['truth'].scenario))}</div>
 </div>
                 """,
                 unsafe_allow_html=True,
@@ -828,17 +835,17 @@ def _page_home() -> None:
         (
             "search",
             "Automatic Problem Finder",
-            "Without peeking at what you changed, ModelReplay inspects your columns and pinpoints which number went wrong.",
+            "Without peeking at what you changed, ModelReplay inspects your columns and highlights values that look unusual.",
         ),
         (
             "check",
-            "Proof Before Fixing",
-            "Candidate repairs are tested against your trained model. Any fix that makes accuracy worse is automatically blocked.",
+            "Compare possible fixes",
+            "Each possible fix is tested on a copy. When actual answers are available, you can see whether the predictions got closer.",
         ),
         (
             "folder",
-            "Private Account Profile",
-            "Every CSV you upload, every trained model, and every saved report stays stored privately under your own login.",
+            "Your saved work",
+            "Your Profile keeps the files, models and reports you save. Other website accounts cannot open your Profile.",
         ),
     ]
     feature_cards_html = "".join(
@@ -884,7 +891,7 @@ def _page_home() -> None:
                 ),
                 (
                     "Step 1.2 · Learn Normal Behavior",
-                    "The prediction model learns from the clean data, records its normal accuracy, and remembers what healthy numbers look like for later checks.",
+                    "A model is a program that learns patterns from examples. It makes predictions for rows it has never seen so you can check its mistakes.",
                 ),
             ],
         ),
@@ -900,7 +907,7 @@ def _page_home() -> None:
                 ),
                 (
                     "Step 2.2 · Find the Broken Column",
-                    "Without peeking at the added mistake, the tool compares the messy copy to normal data to pinpoint which column looks wrong and explain why.",
+                    "Without peeking at the added mistake, the tool compares the messy copy to normal data to find which columns may need attention and explain why.",
                 ),
             ],
         ),
@@ -908,15 +915,15 @@ def _page_home() -> None:
             "PHASE 3",
             "Diagnosis & Recovery → Profile",
             "shield",
-            "Fix Safely & Prove Results",
+            "Check fixes and results",
             [
                 (
                     "Step 3.1 · Test Fixes on Safe Copies",
-                    "Try clean fixes—like converting units, filling blanks, or replacing extreme values—on separate copies. Any fix that makes errors worse is blocked, and unsure cases ask for human review.",
+                    "Try clean fixes—like converting units, filling blanks, or replacing extreme values—on separate copies. Any fix that makes errors worse is blocked, and unclear results are flagged for review.",
                 ),
                 (
                     "Step 3.2 · Save & Revisit Anytime",
-                    "Measure how much accuracy came back, save downloadable reports, and revisit any uploaded file or past analysis in your personal Profile.",
+                    "See how much extra error a fix removed. Download a report or return to your files and results in Profile.",
                 ),
             ],
         ),
@@ -945,10 +952,10 @@ def _page_home() -> None:
 <div class="mr-hier-wrap">
 <div class="mr-hero" style="margin-bottom:0;">
 <div class="mr-hero-top">
-<span class="mr-eyebrow"><span class="mr-live-dot"></span>LOCAL-FIRST ML QUALITY &amp; RECOVERY LAB</span>
+<span class="mr-eyebrow"><span class="mr-live-dot"></span>TRY A SPREADSHEET EXPERIMENT</span>
 </div>
 <h1>ModelReplay — Data Problem &amp; Recovery Lab</h1>
-<p>A safe testing tool that shows why a prediction model goes wrong when messy spreadsheet data arrives, finds the problem column automatically, tests fixes on a copy, and proves whether accuracy actually improves.</p>
+<p>Choose a number in your spreadsheet to predict. ModelReplay learns from past rows, then tests how mistakes in a copy affect its predictions. Compare possible fixes without changing your file.</p>
 </div>
 <div class="mr-feature-grid">{feature_cards_html}</div>
 <div class="mr-hier-why-grid">
@@ -968,7 +975,7 @@ def _page_home() -> None:
         unsafe_allow_html=True,
     )
 
-    render_section_title("Types of Data Mistakes ModelReplay Catches", "alert")
+    render_section_title("Problems you can test", "alert")
     st.markdown(f'<div class="mr-failure-grid">{failure_cards_html}</div>', unsafe_allow_html=True)
 
     with st.expander("What kind of CSV files work with ModelReplay?"):
@@ -979,6 +986,12 @@ def _page_home() -> None:
         )
 
     st.divider()
+    st.info(
+        "**What we record** — Your account stores your username, account ID, name, optional email and sign-in dates. "
+        "We save your CSV, model and experiment results so you can return to them. "
+        "For support and oversight, authorized staff can review usernames and IDs, file names, upload dates, "
+        "dataset sizes, column names, test counts and saved analysis summaries. This review excludes CSV rows and sign-in details."
+    )
     if user is not None:
         safe_name = html.escape(str(user["display_name"]))
         safe_handle = html.escape(str(user["username"]))
@@ -1062,6 +1075,25 @@ def _page_home() -> None:
                     st.error(str(exc))
 
 
+def _show_details(payload):
+    st.json(display_details(payload))
+
+
+def _show_table(frame, *, width, hide_index, raw=False):
+    # Preserve numeric sorting and the original values behind the displayed cells.
+    formats = {}
+    for name in frame.select_dtypes(include="number"):
+        if raw:
+            formats[name] = decimal_text
+        elif pd.api.types.is_integer_dtype(frame[name]):
+            formats[name] = "{:,}"
+        elif name in ("Severity", "Runtime (s)", "R2"):
+            formats[name] = "{:,.4f}" if name == "R2" else "{:,.3f}"
+        else:
+            formats[name] = display_number
+    st.dataframe(frame.style.format(formats, na_rep="—"), width=width, hide_index=hide_index)
+
+
 def _render_dataset_profiling_panel(
     *,
     clean_df: pd.DataFrame,
@@ -1075,18 +1107,23 @@ def _render_dataset_profiling_panel(
 ) -> None:
     """Render dataset KPIs, completeness, split timeline, data types/missing table, distribution chart, and preview."""
     for w in info.get("warnings", []):
-        st.warning(w)
+        if show_header:
+            st.warning(warning_text(w))
 
     if show_header:
         render_section_title(f"Dataset Profile — {source_label}", "database")
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("Rows", f"{info['row_count']}")
     k2.metric("Columns", f"{info['column_count']}")
-    k3.metric("Split Method", splits.split_metadata["split_method"])
-    k4.metric("Dataset SHA-256", info["dataset_hash"])
+    k3.metric("Number to predict", schema.target_column)
+    k4.metric("Blank cells", f"{int(clean_df.isna().sum().sum()):,}")
+    with st.expander("Advanced Details · File and row groups"):
+        _show_details({"SHA-256": info["dataset_hash"], "split": splits.split_metadata})
+    if show_header:
+        st.success("This file passed the checks. Review any warnings, then train or load a model below.")
 
     completeness = float(1.0 - clean_df.isna().mean().mean())
-    st.caption(f"Overall Feature Completeness: **{completeness:.1%}** non-missing cells")
+    st.caption(f"Cells filled in — **{completeness:.1%}**")
     st.progress(min(max(completeness, 0.0), 1.0))
 
     st.plotly_chart(plot_split_timeline(splits.split_metadata, theme=theme), theme=None, width="stretch")
@@ -1094,15 +1131,27 @@ def _render_dataset_profiling_panel(
     if split_sum["total_rows"] > 0:
         sp_parts = ", ".join(f"{s['label']} {s['rows']:,} ({s['pct']:.1f}%)" for s in split_sum["splits"])
         render_chart_oneline(
-            f"<strong>Dataset Split Chart:</strong> Splits <strong>{split_sum['total_rows']:,}</strong> rows "
-            f"({html.escape(str(split_sum['split_method']))}) into {sp_parts}, because test rows stay untouched for fair scoring."
+            f"<strong>{split_sum['total_rows']:,} rows</strong> grouped for different jobs — {sp_parts}. "
+            "Training rows teach the model. Validation rows help check fixes. Test rows measure mistakes on new examples."
         )
 
     tab_prof, tab_dist, tab_prev = st.tabs(
-        ["Schema & Feature Profile", "Feature Distribution Explorer", "Data Preview (Top 15 Rows)"]
+        ["Columns and blanks", "Explore values", "Data Preview (Top 15 Rows)"]
     )
     with tab_prof:
-        st.dataframe(summarize_dataframe(clean_df, schema), width="stretch", hide_index=True)
+        profile = summarize_dataframe(clean_df, schema)
+        profile["role"] = profile["role"].replace({
+            "feature": "Used to predict", "target": "Answer", "date (immutable)": "Date (unchanged)", "excluded": "Left out",
+        })
+        profile["type"] = profile["type"].replace({"numeric": "Number", "categorical": "Category"})
+        profile["summary"] = (profile["summary"].str.replace("median=", "Middle value ", regex=False)
+                              .str.replace("range=", "range ", regex=False))
+        numeric = profile["type"] == "Number"
+        profile.loc[numeric, "summary"] = profile.loc[numeric, "summary"].str.replace(
+            r"-?\d+\.\d+", lambda match: decimal_text(match[0]), regex=True,
+        )
+        profile.columns = [name.replace("_", " ").capitalize().replace("pct", "%") for name in profile.columns]
+        _show_table(profile, width="stretch", hide_index=True)
     with tab_dist:
         num_cols = [
             c
@@ -1114,7 +1163,7 @@ def _render_dataset_profiling_panel(
         else:
             if st.session_state.get(explorer_key) not in num_cols:
                 st.session_state[explorer_key] = num_cols[0]
-            exp_col = st.selectbox("Select Numeric Column to Inspect", num_cols, key=explorer_key)
+            exp_col = st.selectbox("Choose a number column", num_cols, key=explorer_key)
             exp_unit = (
                 schema.target_unit
                 if exp_col == schema.target_column
@@ -1130,12 +1179,12 @@ def _render_dataset_profiling_panel(
                 q25, med_v, q75 = np.quantile(vals_num, [0.25, 0.50, 0.75])
                 u_sfx = f" {html.escape(exp_unit)}" if exp_unit else ""
                 render_chart_oneline(
-                    f"<strong>Distribution Graph (<code>{html.escape(exp_col)}</code>):</strong> Median is "
+                    f"<strong>Values (<code>{html.escape(exp_col)}</code>):</strong> The middle value (median) is "
                     f"<strong>{med_v:,.2f}{u_sfx}</strong> (middle 50%: {q25:,.2f}–{q75:,.2f} across {len(vals_num):,} rows), "
                     "showing where normal values cluster."
                 )
     with tab_prev:
-        st.dataframe(clean_df.head(15), width="stretch", hide_index=True)
+        _show_table(clean_df.head(15), width="stretch", hide_index=True, raw=True)
 
 
 def _render_baseline_results_panel(
@@ -1153,9 +1202,16 @@ def _render_baseline_results_panel(
     )
     active_split_meta = splits.split_metadata if splits_match_art else art.split_metadata
 
+    test = art.baseline_metrics["test"]
     st.markdown(
-        f"**Frozen Model Fingerprint:** `{art.model_hash}` · **Version:** `{art.model_version}` · **Target Unit:** `{unit_label}`"
+        f"On **{test['n_rows']:,}** rows kept aside for testing, predictions for "
+        f"`{art.schema.target_column}` were off by **{display_number(test['mae'])} {unit_label}** on average."
     )
+    st.write(METRIC_GUIDE)
+    with st.expander("Advanced Details · Saved model and settings"):
+        render_model_details_cards(art)
+        _show_details({"SHA-256": art.model_hash, "version": art.model_version, "created_at": art.created_at,
+                 "seed": art.seed, "split": art.split_metadata, "metrics": art.baseline_metrics})
     render_frozen_baseline_banner(art.model_hash, art.model_version, unit_label)
 
     render_dataset_split_summary(active_split_meta, baseline_metrics=art.baseline_metrics)
@@ -1209,7 +1265,7 @@ def _render_baseline_results_panel(
             )
 
     if test_preds is not None:
-        render_section_title("Residual Error Analysis (Held-Out Test)", "chart")
+        render_section_title("How far off were the test predictions?", "chart")
         st.plotly_chart(
             plot_residual_errors(
                 splits.y_test,
@@ -1232,14 +1288,54 @@ def _render_baseline_results_panel(
 def _page_dataset_baseline(theme: str) -> None:
     render_page_header(
         "Dataset & Baseline Model",
-        "Upload and validate a tabular CSV dataset, inspect distributions, and freeze the baseline pipeline.",
+        "Continue with a saved file below, or upload a new CSV spreadsheet with at least 60 rows. The app uses a copy for experiments.",
         "database",
     )
 
+    st.caption(
+        "Your file stays in your account. Authorized reviewers can see your account ID, username, file details, "
+        "column names and saved test summaries. They cannot view individual rows through this review."
+    )
+    saved_files, saved_error = list_uploaded_datasets(
+        DB_PATH, limit=200, user_id=_current_user_id()
+    )
+    if saved_error:
+        st.warning(f"Your saved files could not be listed right now. {saved_error}")
+    elif saved_files:
+        active_id = st.session_state.get("active_dataset_id")
+        saved_ids = [str(record["dataset_id"]) for record in saved_files]
+        if active_id is None and st.session_state.get("raw_df") is None:
+            try:
+                _activate_stored_dataset(saved_files[0], touch_db=False)
+                active_id = saved_ids[0]
+            except (OSError, ValueError, DataValidationError) as exc:
+                st.warning(f"Could not reopen the latest saved file. {exc}")
+
+        st.subheader("Your saved files")
+        st.write("Choose a saved file to continue where you left off. Its saved model and results will appear below.")
+        chosen_id = st.selectbox(
+            "Saved file",
+            saved_ids,
+            index=saved_ids.index(str(active_id)) if str(active_id) in saved_ids else 0,
+            format_func=lambda dataset_id: next(
+                record["file_name"] for record in saved_files if str(record["dataset_id"]) == dataset_id
+            ),
+            key=f"baseline_saved_dataset_choice_{active_id}",
+        )
+        if st.button("Open saved file", key="baseline_open_saved_file"):
+            selected_record = next(record for record in saved_files if str(record["dataset_id"]) == chosen_id)
+            try:
+                _, message = _activate_stored_dataset(selected_record)
+                _set_flash(message)
+                st.rerun()
+            except (OSError, ValueError, DataValidationError) as exc:
+                st.error(f"Could not open this saved file. {exc}")
+
     uploaded = st.file_uploader(
-        "Upload Tabular CSV (.csv only)",
+        "Choose a CSV spreadsheet",
         type=["csv"],
-        help="Only .csv files are shown and accepted (UTF-8 CSV with >= 60 rows, numeric finite target, and valid feature columns).",
+        help="Save the spreadsheet as CSV (UTF-8). Every row needs a number in the answer column.",
+        key=f"dataset_upload_{st.session_state.get('dataset_upload_version', 0)}",
     )
     if uploaded is not None:
         try:
@@ -1256,19 +1352,20 @@ def _page_dataset_baseline(theme: str) -> None:
                 default_target_idx = len(target_options) - 1
             else:
                 default_target_idx = len(target_options) - 1
-            date_choices = ["<None (non-temporal seeded split)>"] + cols
+            date_choices = ["<None — group rows at random>"] + cols
             default_date_idx = date_choices.index("date") if "date" in date_choices else 0
 
             m1, m2, m3 = st.columns(3)
             with m1:
-                target_col = st.selectbox("Target Column (numeric)", target_options, index=default_target_idx)
+                target_col = st.selectbox("Number to predict (target)", target_options, index=default_target_idx)
             with m2:
-                date_choice = st.selectbox("Date Column (chronological split)", date_choices, index=default_date_idx)
+                date_choice = st.selectbox("Optional date for sorting rows", date_choices, index=default_date_idx)
                 date_col = None if date_choice.startswith("<None") else date_choice
-            with m3:
+            with m3.expander("Advanced Details"):
+                st.caption("Keep this seed number to repeat the same random choices.")
                 up_seed = int(st.number_input("Seed", min_value=0, max_value=99999, value=42, step=1, key="upload_seed"))
 
-            if st.button("Validate & Update Dataset", type="primary"):
+            if st.button("Check and save file", type="primary"):
                 saved_profile = _validate_and_persist_dataset(
                     raw_df=raw_df,
                     raw_bytes=raw_bytes,
@@ -1278,12 +1375,13 @@ def _page_dataset_baseline(theme: str) -> None:
                     seed=up_seed,
                     restore_saved_baseline=False,
                 )
+                st.session_state["dataset_upload_version"] = st.session_state.get("dataset_upload_version", 0) + 1
                 _set_flash(
                     f"Validated, updated, and saved '{saved_profile['file_name']}' to your Profile ({saved_profile['row_count']} rows)."
                 )
                 st.rerun()
         except DataValidationError as exc:
-            st.error(f"CSV Validation Failed: {exc}")
+            st.error(warning_text(exc))
         except Exception as exc:
             st.error(f"Could not process uploaded file: {exc}")
     elif st.session_state.get("raw_df") is not None and st.session_state.get("schema") is not None:
@@ -1295,26 +1393,27 @@ def _page_dataset_baseline(theme: str) -> None:
         if "(" in active_name and active_name.endswith(")"):
             active_name = active_name.split("(", 1)[1][:-1]
 
-        with st.expander("Update Target, Date Column, or Seed for Loaded Dataset", expanded=False):
+        with st.expander("Advanced Details · Change the answer, date or seed", expanded=False):
             try:
                 cols = list(active_raw.columns)
                 numeric_cols = [c for c in cols if pd.api.types.is_numeric_dtype(active_raw[c])]
                 target_options = numeric_cols if numeric_cols else cols
                 t_idx = target_options.index(active_schema.target_column) if active_schema.target_column in target_options else 0
-                date_choices = ["<None (non-temporal seeded split)>"] + cols
+                date_choices = ["<None — group rows at random>"] + cols
                 d_idx = date_choices.index(active_schema.date_column) if active_schema.date_column in date_choices else 0
                 curr_seed = int(active_splits.split_metadata.get("seed", 42)) if active_splits else 42
 
                 u1, u2, u3 = st.columns(3)
                 with u1:
-                    upd_target = st.selectbox("Target Column (numeric)", target_options, index=t_idx, key="upd_target_col")
+                    upd_target = st.selectbox("Number to predict (target)", target_options, index=t_idx, key="upd_target_col")
                 with u2:
-                    upd_date_choice = st.selectbox("Date Column (chronological split)", date_choices, index=d_idx, key="upd_date_col")
+                    upd_date_choice = st.selectbox("Optional date for sorting rows", date_choices, index=d_idx, key="upd_date_col")
                     upd_date = None if upd_date_choice.startswith("<None") else upd_date_choice
                 with u3:
+                    st.caption("Keep this seed number to repeat the same random choices.")
                     upd_seed = int(st.number_input("Seed", min_value=0, max_value=99999, value=curr_seed, step=1, key="upd_seed"))
 
-                if st.button("Validate & Update Dataset", type="primary", key="update_active_ds_btn"):
+                if st.button("Check and save file", type="primary", key="update_active_ds_btn"):
                     saved_profile = _validate_and_persist_dataset(
                         raw_df=active_raw,
                         raw_bytes=active_bytes,
@@ -1329,7 +1428,7 @@ def _page_dataset_baseline(theme: str) -> None:
                     )
                     st.rerun()
             except DataValidationError as exc:
-                st.error(f"CSV Validation Failed: {exc}")
+                st.error(warning_text(exc))
             except Exception as exc:
                 st.error(f"Could not update active dataset: {exc}")
 
@@ -1338,10 +1437,10 @@ def _page_dataset_baseline(theme: str) -> None:
     splits: DatasetSplits | None = st.session_state.get("splits")
 
     if clean_df is None or schema is None or splits is None:
-        st.info("Upload and validate a CSV file above to inspect features and train the baseline model.")
+        st.info("Choose a CSV above and click Check and save file to see its columns and train a model.")
         user_b_dir = _user_baseline_dir()
         if (user_b_dir / "baseline_bundle.joblib").exists():
-            if st.button("Load Previously Saved Baseline Artifact"):
+            if st.button("Load a saved model"):
                 try:
                     art = load_baseline_artifact(user_b_dir, allowed_root=ARTIFACT_ROOT)
                     st.session_state["baseline_artifact"] = art
@@ -1350,7 +1449,7 @@ def _page_dataset_baseline(theme: str) -> None:
                     st.session_state["repair_policy"] = default_repair_policy()
                     st.session_state["active_experiment"] = None
                     st.session_state.pop("explorer_feature", None)
-                    _set_flash(f"Loaded trusted baseline artifact `{art.model_hash}`.")
+                    _set_flash("Saved model loaded. Open Incident Simulator to try a test.")
                     st.rerun()
                 except BaselineArtifactError as exc:
                     st.error(str(exc))
@@ -1370,18 +1469,18 @@ def _page_dataset_baseline(theme: str) -> None:
     )
 
     st.divider()
-    render_section_title("Baseline Model & Validation Policy", "cpu")
+    render_section_title("Teach the model using this file", "cpu")
     model_seed = int(splits.split_metadata.get("seed", 42))
-    st.caption(f"Random Seed (saved during Validate & Update Dataset): **{model_seed}**")
+    st.write("The model learns to predict your chosen number from other columns. This first model is your baseline. Freezing it keeps it the same for each comparison.")
     b1, b2 = st.columns(2)
     with b1:
         if st.button("Train & Freeze Baseline Model", type="primary", width="stretch"):
-            with st.spinner("Fitting RandomForestRegressor + IsolationForest on training split & tuning policy on validation..."):
+            with st.spinner("Learning from your rows and checking repair rules…"):
                 _train_and_freeze_baseline(seed=model_seed)
-            _set_flash("Baseline model trained, verified, saved locally, and frozen.")
+            _set_flash("Your model is saved. Review the test error, then open Incident Simulator.")
             st.rerun()
     with b2:
-        if st.button("Load Saved Baseline Artifact", width="stretch"):
+        if st.button("Load saved model", width="stretch"):
             try:
                 art = load_baseline_artifact(_user_baseline_dir(), allowed_root=ARTIFACT_ROOT)
                 s_obj = st.session_state.get("splits")
@@ -1400,7 +1499,7 @@ def _page_dataset_baseline(theme: str) -> None:
                     else:
                         st.session_state["repair_policy"] = default_repair_policy()
                     st.session_state["active_experiment"] = None
-                    _set_flash(f"Loaded trusted local artifact `{art.model_hash}` (checksum verified).")
+                    _set_flash("The saved model passed its file check and is ready to use.")
                     st.rerun()
             except BaselineArtifactError as exc:
                 st.error(str(exc))
@@ -1415,14 +1514,14 @@ def _page_dataset_baseline(theme: str) -> None:
 
     policy: RepairPolicy | None = st.session_state.get("repair_policy")
     if policy is not None:
-        with st.expander("Validation-Tuned & Frozen Repair Policy Details"):
-            st.json(policy.to_dict())
+        with st.expander("Advanced Details · Repair rules"):
+            _show_details(policy.to_dict())
 
 
 def _page_incident_simulator(theme: str) -> None:
     render_page_header(
         "Incident Simulator",
-        "Inject deterministic failures into a deep copy of held-out features. Original splits, labels, and the frozen baseline model stay untouched.",
+        "Choose a problem to create on a copy, then run the experiment. Your uploaded file, actual answers and saved model stay unchanged.",
         "zap",
     )
 
@@ -1451,7 +1550,13 @@ def _page_incident_simulator(theme: str) -> None:
     batch_options.append("Upload Unlabelled Live CSV Batch")
 
     # Selectbox 0: Target Evaluation Batch
-    batch_source = st.selectbox("Target Evaluation Batch", batch_options)
+    st.write("Choose rows with actual answers to measure prediction error. Without answers you can still see which values and predictions changed.")
+    batch_source = st.selectbox("Which rows should we test?", batch_options, format_func=lambda name: {
+        "Held-Out Test Split (Labelled)": "Test rows with answers",
+        "Validation Split (Labelled)": "Validation rows with answers",
+        "Unlabelled Held-Out Batch (Labels Stripped)": "Test rows with answers hidden",
+        "Upload Unlabelled Live CSV Batch": "Upload another CSV with or without answers",
+    }[name])
 
     clean_X: pd.DataFrame | None = None
     y_true: pd.Series | None = None
@@ -1472,7 +1577,7 @@ def _page_incident_simulator(theme: str) -> None:
         eval_split_label = "unlabelled_test_features"
     else:
         up_batch = st.file_uploader(
-            "Upload Unlabelled Feature Batch CSV (.csv only)",
+            "Upload a CSV with the same input columns",
             type=["csv"],
             key="unlabelled_upload",
             help="Only .csv files are shown and accepted.",
@@ -1485,44 +1590,46 @@ def _page_incident_simulator(theme: str) -> None:
                 y_true = validated_b[schema.target_column].copy(deep=True) if b_info["has_labels"] else None
                 eval_split_label = "uploaded_labelled" if b_info["has_labels"] else "uploaded_unlabelled"
                 batch_hash = b_info["dataset_hash"]
-                st.success(f"Loaded batch ({b_info['row_count']} rows, labelled={b_info['has_labels']}).")
+                answers = "with actual answers" if b_info["has_labels"] else "without actual answers"
+                st.success(f"Loaded {b_info['row_count']:,} rows {answers}.")
             except DataValidationError as exc:
-                st.error(f"Batch validation error: {exc}")
+                st.error(warning_text(exc))
 
     if y_true is None and clean_X is not None:
-        st.info("Unlabelled batch mode active: diagnosis and candidate constraint validation will run, and accuracy/recovery % will be marked N/A.")
+        st.info("Without actual answers, we can check values but cannot measure prediction error or recovery.")
 
     st.divider()
     eligible_features = schema.eligible_simulation_features
     if not eligible_features:
-        st.error("No eligible numeric features available for simulation.")
+        st.error("This file needs a number column besides the answer to run a test. Choose another file in Dataset & Baseline.")
         return
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        # Selectbox 1: Failure Scenario
+        # Selectbox 1: Problem to try
         scenario = st.selectbox(
-            "Failure Scenario",
+            "Problem to try",
             ["unit_mismatch", "missing_values", "numeric_spikes", "clean"],
             format_func=lambda s: {
-                "unit_mismatch": "Unit Mismatch (scale shift)",
-                "missing_values": "Missing Values (random NaN masking)",
-                "numeric_spikes": "Numeric Spikes (extreme outliers)",
-                "clean": "Clean Control (no-fault check)",
+                "unit_mismatch": "Use the wrong units",
+                "missing_values": "Leave some cells blank",
+                "numeric_spikes": "Create extreme numbers",
+                "clean": "Leave everything unchanged",
             }[s],
-            help="Choose a controlled data-quality failure or clean no-op batch.",
+            help="Choose a mistake or check for false alarms on unchanged rows.",
         )
     with c2:
         default_feat_idx = eligible_features.index("arrivals_kg") if "arrivals_kg" in eligible_features else 0
-        # Selectbox 2: Target Numeric Feature
+        # Selectbox 2: Number column to change
         target_feature = st.selectbox(
-            "Target Numeric Feature",
+            "Number column to change",
             eligible_features,
             index=default_feat_idx,
             disabled=(scenario == "clean"),
             help="Target, date, and ID columns are excluded automatically.",
         )
-    with c3:
+    with c3.expander("Advanced Details"):
+        st.caption("Keep this seed number to repeat the same random choices.")
         sim_seed = int(st.number_input("Incident Random Seed", min_value=0, max_value=99999, value=42, step=1))
 
     missing_rate = 0.25
@@ -1533,20 +1640,27 @@ def _page_incident_simulator(theme: str) -> None:
     spike_dir = "high"
 
     if scenario == "missing_values":
-        missing_pct = st.slider("Missingness Rate (%)", min_value=5, max_value=60, value=30, step=5)
+        missing_pct = st.slider("Rows to leave blank (%)", min_value=5, max_value=60, value=30, step=5)
         missing_rate = missing_pct / 100.0
     elif scenario == "unit_mismatch":
         u1, u2 = st.columns(2)
         with u1:
             unit_preset = st.selectbox(
-                "Unit Mismatch Factor",
+                "How to change the numbers",
                 [
                     "Quintal reported instead of kg (0.01x) [Known Rule]",
                     "100x scale inflation (100.0x) [Known Rule]",
                     "Tonnes / 0.001x scale (0.001x) [Unverified/Unknown]",
                     "Custom Factor",
                 ],
+                format_func=lambda option: {
+                    "Quintal": "Divide by 100",
+                    "100x": "Multiply by 100",
+                    "Tonnes": "Divide by 1,000 (check the units yourself)",
+                    "Custom": "Choose a multiplier",
+                }[option.split()[0]],
             )
+            st.caption("A conversion can only be suggested if the column has a matching unit rule.")
             if unit_preset.startswith("Quintal"):
                 unit_factor = 0.01
             elif unit_preset.startswith("100x"):
@@ -1555,22 +1669,22 @@ def _page_incident_simulator(theme: str) -> None:
                 unit_factor = 0.001
             else:
                 unit_factor = float(
-                    st.number_input("Custom Unit Multiplier (!= 1.0)", min_value=0.0001, max_value=10000.0, value=0.05, format="%.4f")
+                    st.number_input("Multiply by a number other than 1", min_value=0.0001, max_value=10000.0, value=0.05, format="%.4f")
                 )
         with u2:
-            unit_frac_pct = st.slider("Affected Batch Rows (%)", min_value=10, max_value=100, value=100, step=10)
+            unit_frac_pct = st.slider("Rows to change (%)", min_value=10, max_value=100, value=100, step=10)
             unit_fraction = unit_frac_pct / 100.0
     elif scenario == "numeric_spikes":
         s1, s2, s3 = st.columns(3)
         with s1:
-            spike_pct = st.slider("Corrupted Rows (%)", min_value=5, max_value=45, value=15, step=5)
+            spike_pct = st.slider("Rows to change (%)", min_value=5, max_value=45, value=15, step=5)
             spike_rate = spike_pct / 100.0
         with s2:
-            spike_mult = float(st.slider("Spike Magnitude (x)", min_value=2, max_value=25, value=10, step=1))
+            spike_mult = float(st.slider("Size of the change (multiplier)", min_value=2, max_value=25, value=10, step=1))
         with s3:
-            spike_dir = st.selectbox("Spike Direction", ["high", "low", "mixed"])
+            spike_dir = st.selectbox("Make numbers high, low or both", ["high", "low", "mixed"])
     else:
-        st.caption("Clean control batch runs with zero injected corruptions to verify false-positive rate.")
+        st.caption("No values will change. Check whether the app raises any false alarms.")
 
     b_run, b_reset = st.columns([2, 1])
     with b_run:
@@ -1646,20 +1760,23 @@ def _page_incident_simulator(theme: str) -> None:
                 "diag_runtime_seconds": elapsed,
             }
             st.session_state["confirm_reset_open"] = False
-            _set_flash(f"Incident simulated: {inc_res.truth.description} Proceed to Diagnosis & Recovery.")
+            _set_flash("Test complete. Review the changes below, then open Diagnosis & Recovery.")
             st.rerun()
         except IncidentConfigError as exc:
-            st.error(f"Invalid incident configuration: {exc}")
+            st.error(warning_text(exc))
 
     exp = st.session_state.get("active_experiment")
     if exp is None:
-        st.info("Configure an incident above and click **Run Experiment** to inspect corrupted vs clean distributions.")
+        st.info("Choose the rows and test above. Click **Run Experiment** to compare predictions.")
         return
 
     truth = exp["truth"]
     diag = exp["diagnosis"]
     st.divider()
-    render_section_title("Simulated Batch Impact Preview", "chart")
+    render_section_title("What changed on the copy?", "chart")
+    st.write(experiment_change(truth.scenario, truth.target_feature, truth.parameters))
+    if exp.get("y_true") is None:
+        st.info("There are no actual answers for these rows. A change in predictions alone cannot tell us if they improved.")
     p_feat = truth.target_feature or schema.eligible_simulation_features[0]
     unit = str(schema.feature_specs.get(p_feat, {}).get("unit", ""))
 
@@ -1668,10 +1785,10 @@ def _page_incident_simulator(theme: str) -> None:
     mutated_ratio = n_mutated / max(n_total, 1)
 
     col_a, col_b, col_c, col_d = st.columns(4)
-    col_a.metric("Scenario", truth.scenario)
-    col_b.metric("Target Feature", truth.target_feature or "None (Clean)")
-    col_c.metric("Mutated Rows", f"{n_mutated} / {n_total} ({mutated_ratio:.1%})")
-    col_d.metric("Flagged (Truth-Blind)", ", ".join(diag.flagged_features) or "None")
+    col_a.metric("Test", plain(truth.scenario))
+    col_b.metric("Changed column", truth.target_feature or "None (Clean)")
+    col_c.metric("Affected rows", f"{n_mutated} / {n_total} ({mutated_ratio:.1%})")
+    col_d.metric("Columns flagged by checks", ", ".join(diag.flagged_features) or "None")
 
     st.progress(min(max(mutated_ratio, 0.0), 1.0))
 
@@ -1683,9 +1800,9 @@ def _page_incident_simulator(theme: str) -> None:
         c_mae = float(np.mean(np.abs(y_arr - clean_preds)))
         k_mae = float(np.mean(np.abs(y_arr - corr_preds)))
         st.metric(
-            "Frozen Model Prediction MAE Impact",
-            f"{k_mae:.2f} {schema.target_unit}",
-            delta=f"{k_mae - c_mae:+.2f} vs clean ({c_mae:.2f})",
+            "Average error after the test (MAE, lower is better)",
+            f"{k_mae:,.2f} {schema.target_unit}",
+            delta=f"{k_mae - c_mae:+,.2f} vs original ({c_mae:,.2f})",
             delta_color="inverse",
         )
 
@@ -1707,8 +1824,8 @@ def _page_incident_simulator(theme: str) -> None:
         c_med_txt = f"{float(c_vals.median()):,.2f}" if len(c_vals) > 0 else "N/A"
         k_med_txt = f"{float(k_vals.median()):,.2f}" if len(k_vals) > 0 else "N/A"
         render_chart_oneline(
-            f"<strong>Distribution Shift Graph (<code>{html.escape(p_feat)}</code>):</strong> Corrupted median is "
-            f"<strong>{k_med_txt}</strong> vs clean <strong>{c_med_txt}</strong>, because the simulated fault changed this column."
+            f"<strong>Values (<code>{html.escape(p_feat)}</code>):</strong> Middle value on the copy is "
+            f"<strong>{k_med_txt}</strong> vs original <strong>{c_med_txt}</strong>. Taller bars mean more rows in that range."
         )
     with v2:
         st.plotly_chart(
@@ -1723,12 +1840,12 @@ def _page_incident_simulator(theme: str) -> None:
         )
         mean_drift = float(np.mean(np.asarray(corr_preds, dtype=float) - np.asarray(clean_preds, dtype=float)))
         render_chart_oneline(
-            f"<strong>Prediction Drift Graph:</strong> Average prediction shifted by <strong>{mean_drift:+,.2f} "
-            f"{html.escape(schema.target_unit)}</strong>, because broken inputs push outputs away from the clean line."
+            f"<strong>Prediction changes:</strong> Average prediction shifted by <strong>{mean_drift:+,.2f} "
+            f"{html.escape(schema.target_unit)}</strong>. Dots on the line are unchanged."
         )
 
     if n_mutated > 0 and truth.target_feature:
-        with st.expander("Sample Mutated Rows (Clean vs Corrupted Comparison)"):
+        with st.expander("See sample rows before and after"):
             sample_idx = truth.affected_row_indices[:12]
             diff_df = pd.DataFrame(
                 {
@@ -1739,7 +1856,7 @@ def _page_incident_simulator(theme: str) -> None:
                     "corrupted_pred": np.round(corr_preds[sample_idx], 2),
                 }
             )
-            st.dataframe(diff_df, width="stretch", hide_index=True)
+            _show_samples(diff_df, p_feat)
 
     st.button(
         "Proceed to Diagnosis & Recovery",
@@ -1752,7 +1869,7 @@ def _page_incident_simulator(theme: str) -> None:
 def _page_diagnosis_recovery(theme: str) -> None:
     render_page_header(
         "Diagnosis & Recovery",
-        "Truth-blind statistical/schema diagnosis paired with isolated candidate repair validation on the frozen baseline model.",
+        "Check the highlighted columns and warnings. Use Evaluate Repair to test fixes on copies and save a report. Your file and trained model stay unchanged.",
         "search",
     )
 
@@ -1772,21 +1889,21 @@ def _page_diagnosis_recovery(theme: str) -> None:
     schema = art.schema
 
     status_map = {
-        "clean": ("Clean Batch", "mr-pill-ok"),
-        "benign_drift": ("Benign Drift (No Error Flagged)", "mr-pill-info"),
+        "clean": ("No problem detected", "mr-pill-ok"),
+        "benign_drift": ("Small changes within limits", "mr-pill-info"),
         "incident_detected": ("Incident Detected", "mr-pill-warn"),
         "manual_review_required": ("Manual Review Required", "mr-pill-err"),
-        "schema_invalid": ("Schema Invalid", "mr-pill-err"),
+        "schema_invalid": ("Required data missing or invalid", "mr-pill-err"),
     }
     label, css_cls = status_map.get(diag.overall_status, (diag.overall_status, "mr-pill-info"))
     st.markdown(
-        f'<span class="mr-status-pill {css_cls}">{label}</span> &nbsp; {diag.summary_message}',
+        f'<span class="mr-status-pill {css_cls}">{html.escape(label)}</span> We compared these rows with the training rows without telling the checker what changed.',
         unsafe_allow_html=True,
     )
 
-    if diag.schema_issues:
-        for issue in diag.schema_issues:
-            st.warning(issue)
+    warnings_html = build_manual_review_warnings_html(diag.to_dict())
+    if warnings_html:
+        st.markdown(warnings_html, unsafe_allow_html=True)
 
     findings_dicts = [f.to_dict() for f in diag.feature_findings]
     row_anom = diag.row_anomaly_summary
@@ -1798,8 +1915,8 @@ def _page_diagnosis_recovery(theme: str) -> None:
             top_f = max(findings_dicts, key=lambda r: float(r.get("severity_score", 0.0)))
             render_chart_oneline(
                 f"<strong>Column Severity Graph:</strong> Highest score is <code>{html.escape(str(top_f['feature']))}</code> "
-                f"(<strong>{float(top_f['severity_score']):.2f}</strong>, {html.escape(str(top_f['suspected_cause']))}), "
-                "detected automatically against clean training bounds."
+                f"(<strong>{float(top_f['severity_score']):,.2f}</strong>, {html.escape(cause(top_f))}), "
+                "compared with training rows. Higher scores mean larger differences."
             )
     with d_right:
         if row_anom.get("anomaly_rate") is not None:
@@ -1814,19 +1931,18 @@ def _page_diagnosis_recovery(theme: str) -> None:
             )
             render_chart_oneline(
                 f"<strong>Row Anomaly Chart:</strong> Flags <strong>{float(row_anom['anomaly_rate']):.1%}</strong> of incoming rows "
-                f"({row_anom['anomaly_count']}/{row_anom['total_rows']}) vs {float(row_anom['train_baseline_anomaly_rate']):.1%} clean baseline "
-                "because faulty rows look unusual together."
+                f"({row_anom['anomaly_count']}/{row_anom['total_rows']}) vs {float(row_anom['train_baseline_anomaly_rate']):.1%} in training"
+                ". A row can look unusual even when it is correct."
             )
 
-    diag_rows = _build_diagnosis_rows(findings_dicts)
-    st.dataframe(pd.DataFrame(diag_rows), width="stretch", hide_index=True)
+    _show_findings(findings_dicts)
 
     st.divider()
-    render_section_title("Candidate Repair Evaluation (Isolated Copies)", "shield")
-    st.caption(
-        f"Using frozen repair policy `{policy.policy_version}` "
-        f"(preferred missing: `{policy.preferred_missing_strategy}`, preferred spike: `{policy.preferred_spike_strategy}`)."
-    )
+    render_section_title("Check possible fixes", "shield")
+    st.write("Evaluate Repair tests possible fixes on separate copies and saves a report. Your upload and model stay unchanged.")
+    with st.expander("Advanced Details · Diagnosis and repair rules"):
+        _show_details(diag.to_dict())
+        _show_details(policy.to_dict())
 
     eval_btn_col, reset_btn_col = st.columns([2, 1])
     with eval_btn_col:
@@ -1839,7 +1955,7 @@ def _page_diagnosis_recovery(theme: str) -> None:
             st.rerun()
 
     if eval_clicked:
-        with st.spinner("Generating isolated candidate copies, checking domain constraints, and evaluating frozen model..."):
+        with st.spinner("Checking fixes on separate copies…"):
             t0 = time.perf_counter()
             candidates: list[RepairCandidateResult] = generate_and_check_repairs(
                 exp["corrupted_X"],
@@ -1903,50 +2019,49 @@ def _page_diagnosis_recovery(theme: str) -> None:
             exp["evaluation"] = ev
             exp["saved_record"] = record
             exp["is_saved"] = True
-            _set_flash(f"Repair evaluation complete and persisted as run `{record['run_id']}`.")
+            _set_flash("Results saved in Experiment History. Review the error scores and warnings below.")
             st.rerun()
 
     ev: EvaluationSummary | None = exp.get("evaluation")
     if ev is None:
-        st.info("Click **Evaluate Repair** above to test constrained repair candidates against the frozen model and record results.")
+        st.info("Click **Evaluate Repair** to save the results, even if a fix is unsafe.")
         return
 
     _render_outcome_banner(ev.recommendation_outcome, ev.recommended_candidate_id)
-    for note in ev.notes:
-        st.warning(note)
-
-    det_col = ev.detector_scores.get("column_level", {})
+    _show_notes(ev.notes)
+    st.write(repair_result({"evaluation": ev.to_dict(), "diagnosis": diag.to_dict()}, schema.target_unit))
+    st.write(METRIC_GUIDE)
+    st.write(RECOVERY_GUIDE)
     rec_cand = next(
         (c for c in ev.candidate_evaluations if c["candidate_id"] == ev.recommended_candidate_id),
         None,
     )
 
     if ev.has_labels and ev.clean_metrics and ev.corrupted_metrics:
-        m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("Clean MAE", f"{ev.clean_metrics['mae']:.2f}")
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Original MAE", f"{ev.clean_metrics['mae']:,.2f}")
         m2.metric(
-            "Corrupted MAE",
-            f"{ev.corrupted_metrics['mae']:.2f}",
-            delta=f"{ev.corrupted_metrics['mae'] - ev.clean_metrics['mae']:+.2f}",
+            "Test copy MAE",
+            f"{ev.corrupted_metrics['mae']:,.2f}",
+            delta=f"{ev.corrupted_metrics['mae'] - ev.clean_metrics['mae']:+,.2f}",
             delta_color="inverse",
         )
         if rec_cand and rec_cand["metrics"].get("mae") is not None:
-            m3.metric("Recommended MAE", f"{rec_cand['metrics']['mae']:.2f}")
+            m3.metric("Suggested fix MAE", f"{rec_cand['metrics']['mae']:,.2f}")
             m4.metric("Recovery %", rec_cand["metrics"].get("recovery_display", "N/A"))
         else:
-            m3.metric("Recommended MAE", "None")
+            m3.metric("Suggested fix MAE", "None")
             m4.metric("Recovery %", "N/A")
-        m5.metric(
-            "Detector P / R / FPR",
-            f"{det_col.get('precision_display', 'N/A')} / {det_col.get('recall_display', 'N/A')}",
-            f"FPR: {det_col.get('fpr_display', 'N/A')}",
-        )
 
-        if rec_cand and rec_cand["metrics"].get("recovery_pct") is not None:
-            rec_pct_val = float(rec_cand["metrics"]["recovery_pct"])
-            if rec_pct_val > 0:
-                st.caption(f"Error Recovery Progress: **{rec_pct_val:.1f}%** of corruption penalty reversed")
-                st.progress(min(max(rec_pct_val / 100.0, 0.0), 1.0))
+
+        if rec_cand:
+            st.markdown(
+                build_recovery_scale_html(
+                    rec_cand["metrics"].get("recovery_pct"), ev.clean_metrics.get("mae"),
+                    rec_cand["metrics"].get("mae"), schema.target_unit or "units",
+                ),
+                unsafe_allow_html=True,
+            )
 
         w_col, m_col = st.columns(2)
         with w_col:
@@ -1965,9 +2080,9 @@ def _page_diagnosis_recovery(theme: str) -> None:
             )
             rep_seg = f" to <strong>{float(rep_mae_val):,.2f}</strong> after repair" if rep_mae_val is not None else ""
             render_chart_oneline(
-                f"<strong>MAE Recovery Waterfall:</strong> Error shifted from <strong>{float(ev.clean_metrics['mae']):,.2f}</strong> "
+                f"<strong>Average error:</strong> Error shifted from <strong>{float(ev.clean_metrics['mae']):,.2f}</strong> "
                 f"to <strong>{float(ev.corrupted_metrics['mae']):,.2f}</strong>{rep_seg} ({html.escape(schema.target_unit)}), "
-                "showing fault impact vs fix gain."
+                "where lower values mean smaller errors."
             )
         with m_col:
             st.plotly_chart(
@@ -1975,11 +2090,7 @@ def _page_diagnosis_recovery(theme: str) -> None:
                 theme=None,
                 width="stretch",
             )
-            best_c = ev.recommended_candidate_id or "Corrupted Batch"
-            render_chart_oneline(
-                f"<strong>Candidate MAE &amp; RMSE Graph:</strong> Best option is <code>{html.escape(str(best_c))}</code> "
-                f"({html.escape(schema.target_unit)}), because lower MAE and RMSE bars mean safer accuracy."
-            )
+            render_chart_oneline("Shorter bars mean smaller errors. Also check whether the option passed the safety checks.")
 
     target_feat = exp["truth"].target_feature or (
         diag.flagged_features[0] if diag.flagged_features else schema.eligible_simulation_features[0]
@@ -1992,7 +2103,7 @@ def _page_diagnosis_recovery(theme: str) -> None:
             if c_obj.candidate_id == ev.recommended_candidate_id and c_obj.repaired_X is not None:
                 rep_series = c_obj.repaired_X[target_feat]
                 rep_preds = predict_with_frozen_model(art, c_obj.repaired_X)
-                rep_label = f"Repaired ({c_obj.candidate_id})"
+                rep_label = "Suggested fix"
                 break
 
     clean_preds = predict_with_frozen_model(art, exp["clean_X"])
@@ -2015,10 +2126,10 @@ def _page_diagnosis_recovery(theme: str) -> None:
         )
         c_m = pd.to_numeric(exp["clean_X"][target_feat], errors="coerce").median()
         k_m = pd.to_numeric(exp["corrupted_X"][target_feat], errors="coerce").median()
-        rep_part = f", restored {float(pd.to_numeric(rep_series, errors='coerce').median()):,.2f}" if rep_series is not None else ""
+        rep_part = f", after the fix {float(pd.to_numeric(rep_series, errors='coerce').median()):,.2f}" if rep_series is not None else ""
         render_chart_oneline(
-            f"<strong>Distribution Graph (<code>{html.escape(target_feat)}</code>):</strong> Clean median {float(c_m):,.2f} vs "
-            f"broken {float(k_m):,.2f}{rep_part}, showing how closely repair recovers normal scale."
+            f"<strong>Values (<code>{html.escape(target_feat)}</code>):</strong> Original middle value {float(c_m):,.2f} vs "
+            f"test copy {float(k_m):,.2f}{rep_part}. Compare the middle values before and after."
         )
     with d2_col:
         st.plotly_chart(
@@ -2040,21 +2151,22 @@ def _page_diagnosis_recovery(theme: str) -> None:
             else ""
         )
         render_chart_oneline(
-            f"<strong>Prediction Drift Graph:</strong> Mean shift from clean predictions was <strong>{drift_corr:+,.2f}</strong>{drift_rep} "
-            f"{html.escape(schema.target_unit)}, because dots near the diagonal match clean predictions."
+            f"<strong>Prediction changes:</strong> Average change from the original predictions was <strong>{drift_corr:+,.2f}</strong>{drift_rep} "
+            f"{html.escape(schema.target_unit)}, where dots near the line mean little change."
         )
 
-    render_section_title("Candidate Comparison Table", "check")
+    render_section_title("Compare options", "check")
     cand_rows = _build_candidate_rows(ev.candidate_evaluations)
-    st.dataframe(pd.DataFrame(cand_rows), width="stretch", hide_index=True)
+    _show_options(cand_rows)
 
     if ev.detector_scores.get("truth_available"):
-        with st.expander("Detector Scoring Details (Column & Auxiliary Row-Level)"):
-            st.json(ev.detector_scores)
+        with st.expander("Advanced Details · Detection scores"):
+            _show_details(ev.detector_scores)
 
     record = exp.get("saved_record")
     if record is not None:
-        render_section_title("Export Reproducible Report", "chart")
+        render_section_title("Download your saved report", "chart")
+        st.write("Use CSV for a spreadsheet summary or JSON for all the settings and results. Find this test again in Experiment History.")
         d1, d2 = st.columns(2)
         with d1:
             st.download_button(
@@ -2077,7 +2189,7 @@ def _page_diagnosis_recovery(theme: str) -> None:
 def _page_experiment_history(theme: str) -> None:
     render_page_header(
         "Experiment History",
-        "Local SQLite audit trail of ModelReplay simulations, diagnostics, repair validations, and downloadable reports.",
+        "Filter saved tests and select one to see the result or download a report. Viewing a report leaves the file and model unchanged.",
         "clock",
     )
 
@@ -2105,17 +2217,19 @@ def _page_experiment_history(theme: str) -> None:
 
     s1, s2, s3, s4 = st.columns(4)
     s1.metric("Total Saved Runs", f"{len(runs)}")
-    s2.metric("Verified Recoveries", f"{rec_count}")
+    s2.metric("Repairs suggested", f"{rec_count}")
     s3.metric("Manual Review / Rejected", f"{rev_rej_count}")
     s4.metric("Best Recovery %", best_rec)
+    st.write("MAE is average prediction error. Lower is better. Compare tests with the same target and units.")
+    st.write(RECOVERY_GUIDE)
 
     scenarios = sorted({r["summary"]["scenario"] for r in runs})
     outcomes = sorted({r["summary"]["recommendation_outcome"] for r in runs})
     f1, f2 = st.columns(2)
     with f1:
-        sel_scenarios = st.multiselect("Filter by Scenario", scenarios, default=scenarios)
+        sel_scenarios = st.multiselect("Filter by Scenario", scenarios, default=scenarios, format_func=plain)
     with f2:
-        sel_outcomes = st.multiselect("Filter by Outcome", outcomes, default=outcomes)
+        sel_outcomes = st.multiselect("Filter by Outcome", outcomes, default=outcomes, format_func=plain)
 
     filtered = [
         r
@@ -2131,18 +2245,25 @@ def _page_experiment_history(theme: str) -> None:
     st.plotly_chart(plot_history_trends(filtered, theme=theme), theme=None, width="stretch")
     n_lbl = sum(1 for r in filtered if r["summary"].get("clean_mae") is not None)
     render_chart_oneline(
-        f"<strong>Experiment Trend Graph:</strong> Compares Clean, Corrupted, and Repaired MAE across <strong>{n_lbl}</strong> "
-        "labelled runs, showing whether repairs consistently lower error."
+        f"<strong>Experiment Trend Graph:</strong> Compares average error before the test, after it and after any suggested fix across <strong>{n_lbl}</strong> "
+        "tests with actual answers. Lower error is better."
     )
-    st.dataframe(pd.DataFrame(_build_history_summary_rows(filtered)), width="stretch", hide_index=True)
+    _show_table(pd.DataFrame(_build_history_summary_rows(filtered)), width="stretch", hide_index=True)
 
     st.divider()
-    render_section_title("Inspect Saved Run Report", "search")
+    render_section_title("Review a saved result", "search")
     run_ids = [r["run_id"] for r in filtered]
-    selected_id = st.selectbox("Select Run ID", run_ids)
+    run_map = {r["run_id"]: r for r in filtered}
+    selected_id = st.selectbox("Choose a saved experiment", run_ids,
+                               format_func=lambda rid: run_label(run_map[rid], run_ids.index(rid) + 1))
     chosen = next(r for r in filtered if r["run_id"] == selected_id)
 
     render_saved_run_metrics(chosen)
+    st.write(repair_result(chosen))
+    warnings = build_manual_review_warnings_html(chosen.get("diagnosis") or {})
+    if warnings:
+        st.markdown(warnings, unsafe_allow_html=True)
+    _show_notes((chosen.get("evaluation") or {}).get("notes", []))
 
     c1, c2 = st.columns(2)
     with c1:
@@ -2162,22 +2283,61 @@ def _page_experiment_history(theme: str) -> None:
             width="stretch",
         )
 
-    with st.expander("Full Reproducible Run Payload (JSON)", expanded=False):
-        st.json(chosen)
+    with st.expander("Advanced Details · Full saved report (JSON)", expanded=False):
+        _show_details(chosen)
 
 
 _OUTCOME_MESSAGES = {
-    "recommended_recovery": ("Recommended Repair Verified", st.success),
-    "no_repair_needed": ("Clean / Minor Drift — No Repair Needed", st.info),
-    "manual_review_required": ("Manual Review Required — No Automatic Fix Recommended", st.warning),
-    "rejected_harmful_or_no_gain": ("Repair Rejected — Did Not Safely Improve Model Error", st.error),
-    "unlabelled_diagnostics_only": ("Unlabelled Batch — Diagnostics & Constraint Checks Only", st.info),
+    "recommended_recovery": ("A repair passed the checks. Compare the error before and after.", st.info),
+    "no_repair_needed": ("The checks found no need for a repair.", st.info),
+    "manual_review_required": ("Please review the flagged values. No automatic fix was selected.", st.warning),
+    "rejected_harmful_or_no_gain": ("No safe repair was selected. Check the results below.", st.error),
+    "unlabelled_diagnostics_only": ("Data checks only. Actual answers were unavailable.", st.info),
 }
 
 
 def _render_outcome_banner(outcome: str, recommended_candidate_id: str | None) -> None:
     msg, box_fn = _OUTCOME_MESSAGES.get(outcome, (outcome, st.info))
-    box_fn(f"**Outcome:** {msg} · **Recommended Candidate:** `{recommended_candidate_id or 'None'}`")
+    box_fn(msg)
+
+
+def _show_samples(frame, column):
+    labels = {
+        "row_index": "Row (starting at 0)",
+        "clean_pred": "Original prediction",
+        "corrupted_pred": "Test prediction",
+        f"clean_{column}": f"{column} before",
+        f"corrupted_{column}": f"{column} after",
+    }
+    _show_table(frame.rename(columns=labels), width="stretch", hide_index=True)
+
+
+def _show_notes(notes):
+    for note in notes or []:
+        if note.startswith("Batch is unlabelled"):
+            st.warning("Without actual answers we cannot verify a fix. Include the answer column to measure error.")
+        elif "worsened MAE" in note:
+            name = plain(note.split("'")[1]) if "'" in note else "This option"
+            st.warning(f"{name} increased average error and was rejected. See the comparison below.")
+        elif "0.0% predictive MAE change" in note:
+            st.warning("The suggested fix passed the data checks but did not reduce average error.")
+        else:
+            st.warning(note)
+
+
+def _show_findings(findings):
+    st.write("Severity runs from 0 to 1. Higher scores mean a larger warning sign. The arrows compare training rows with this copy.")
+    _show_table(pd.DataFrame(_build_diagnosis_rows(findings)), width="stretch", hide_index=True)
+    for finding in findings:
+        if finding.get("is_flagged_error") and not finding.get("requires_manual_review"):
+            st.write(f"{finding['feature']} · {cause(finding)}. {evidence(finding)}")
+
+
+def _show_options(rows):
+    _show_table(pd.DataFrame(rows), width="stretch", hide_index=True)
+    for row in rows:
+        if row["Safety checks"] == "Failed":
+            st.warning(f"{row['Option']} for {row['Columns']} — {row['Notes']} Check the source values before using this option.")
 
 
 def _build_diagnosis_rows(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -2185,25 +2345,21 @@ def _build_diagnosis_rows(findings: list[dict[str, Any]]) -> list[dict[str, Any]
     for f in findings:
         train_med = f.get("train_median")
         inc_med = f.get("incoming_median")
-        ks_stat = f.get("ks_statistic")
-        ks_pval = f.get("ks_pvalue")
+
         rows.append(
             {
-                "Feature": f["feature"],
+                "Column": f["feature"],
                 "Flagged": "YES" if f.get("is_flagged_error") else "No",
-                "Cause": f.get("suspected_cause", "-"),
+                "Possible reason": cause(f),
                 "Severity": round(float(f.get("severity_score", 0.0)), 3),
-                "Missing % (Train -> Inc)": f"{float(f.get('train_missing_rate', 0.0)):.1%} -> {float(f.get('incoming_missing_rate', 0.0)):.1%}",
-                "Median (Train -> Inc)": (
+                "Blank % (training → copy)": f"{float(f.get('train_missing_rate', 0.0)):.1%} -> {float(f.get('incoming_missing_rate', 0.0)):.1%}",
+                "Middle value (training → copy)": (
                     f"{float(train_med):,.2f} -> {float(inc_med):,.2f}"
                     if (train_med is not None and inc_med is not None)
                     else "-"
                 ),
-                "KS Stat (p-val)": (
-                    f"{float(ks_stat):.3f} ({float(ks_pval):.2e})" if (ks_stat is not None and ks_pval is not None) else "-"
-                ),
-                "Schema Viol %": f"{float(f.get('schema_violation_rate', 0.0)):.1%}",
-                "Evidence": " | ".join(f.get("evidence", [])),
+                "Outside limits or new": f"{float(f.get('schema_violation_rate', 0.0)):.1%}",
+                "Evidence": evidence(f),
             }
         )
     return rows
@@ -2215,16 +2371,19 @@ def _build_candidate_rows(candidate_evaluations: list[dict[str, Any]]) -> list[d
         m = c.get("metrics", {})
         rows.append(
             {
-                "Candidate ID": c["candidate_id"],
-                "Status": c["status"],
-                "Recommended": "YES" if c.get("recommended") else "No",
-                "Constraints OK": "Pass" if c.get("constraints_passed") else "Fail",
+                "Option": plain(c["candidate_id"]),
+                "Columns": ", ".join(c.get("target_features") or []),
+                "Status": plain(c["status"]),
+                "Suggested": "Yes" if c.get("recommended") else "No",
+                "Safety checks": ("Passed" if c.get("constraints_passed") else "Failed") if c.get("applied") else "Not applied",
                 "Rows Modified": c.get("rows_modified"),
                 "MAE": round(m["mae"], 2) if m.get("mae") is not None else None,
                 "RMSE": round(m["rmse"], 2) if m.get("rmse") is not None else None,
                 "R2": round(m["r2"], 4) if m.get("r2") is not None else None,
-                "Recovery %": m.get("recovery_display", "N/A"),
-                "Notes": " | ".join(c.get("constraint_notes", [])),
+                "Recovery %": f"{m['recovery_pct']:.1f}%" if m.get("recovery_pct") is not None else "N/A",
+                "Notes": ("See Diagnosis" if not c.get("applied") else "Safety checks passed" if c.get("constraints_passed")
+                          else " ".join(c.get("constraint_notes", [])).replace("schema_min", "allowed minimum")
+                          .replace("schema_max", "allowed maximum").replace("non-finite", "invalid")),
             }
         )
     return rows
@@ -2236,18 +2395,17 @@ def _build_history_summary_rows(runs: list[dict[str, Any]]) -> list[dict[str, An
         s = r["summary"]
         rows.append(
             {
-                "Run ID": r["run_id"],
-                "Timestamp (UTC)": r["created_at"][:19].replace("T", " "),
-                "Split": r["evaluation_split"],
-                "Scenario": s["scenario"],
-                "Feature": s["target_feature"] or "-",
-                "Severity": s["severity_label"],
-                "Seed": r["seed"],
-                "Clean MAE": round(s["clean_mae"], 2) if s["clean_mae"] is not None else None,
-                "Corrupted MAE": round(s["corrupted_mae"], 2) if s["corrupted_mae"] is not None else None,
+                "Experiment": len(rows) + 1,
+                "Saved": readable_date(r["created_at"]),
+                "Rows used": display_batch_label(r["evaluation_split"]),
+                "Test": plain(s["scenario"]),
+                "Column": s["target_feature"] or "None",
+                "Test setting": s["severity_label"],
+                "Original MAE": round(s["clean_mae"], 2) if s["clean_mae"] is not None else None,
+                "Test copy MAE": round(s["corrupted_mae"], 2) if s["corrupted_mae"] is not None else None,
                 "Repaired MAE": round(s["repaired_mae"], 2) if s["repaired_mae"] is not None else None,
                 "Recovery %": f"{s['recovery_pct']:.1f}%" if s["recovery_pct"] is not None else "N/A",
-                "Outcome": s["recommendation_outcome"],
+                "Outcome": plain(s["recommendation_outcome"]),
                 "Runtime (s)": round(s["runtime_seconds"], 3),
             }
         )
@@ -2429,7 +2587,7 @@ def _replay_run_from_profile(ds_record: dict[str, Any], run_record: dict[str, An
         "diag_runtime_seconds": elapsed,
     }
     _set_flash(
-        f"Replayed setup from saved run `{run_record['run_id']}` on '{ds_record['file_name']}'. "
+        f"Loaded the saved test settings for '{ds_record['file_name']}'. "
         "Click **Evaluate Repair** to test fixes live."
     )
     _navigate_to("Diagnosis & Recovery")
@@ -2453,7 +2611,7 @@ def _render_dataset_detail_page(
 
     render_page_header(
         f"Dataset Profile — {record['file_name']}",
-        "Dataset Details · Complete dataset-specific workflow walkthrough (Steps 01–06 loaded from saved records without retraining).",
+        "Follow the six steps for this file. Viewing saved results leaves your model and original CSV unchanged.",
         "database",
     )
 
@@ -2580,20 +2738,15 @@ def _render_dataset_detail_page(
             restored_rid = st.session_state.get("profile_detail_run_id")
             st.session_state[sel_key] = restored_rid if restored_rid in run_map else run_ids[0]
 
-        render_section_title(f"Saved Experiment Selector ({len(ds_runs)} Saved)", "clock")
+        render_section_title(f"Saved experiments ({len(ds_runs)})", "clock")
         if len(ds_runs) > 1:
             st.caption(
-                f"Multiple experiments exist for **{record['file_name']}**. Select an experiment below to review its complete Step 01–06 workflow separately."
+                f"Choose a test for **{record['file_name']}**. Steps 3 to 6 show its saved results."
             )
         chosen_run_id = st.selectbox(
-            "Select Saved Experiment Workflow",
+            "Choose a test",
             run_ids,
-            format_func=lambda rid: (
-                f"{run_map[rid]['created_at'][:19].replace('T', ' ')} UTC · "
-                f"{run_map[rid]['summary']['scenario']} "
-                f"({run_map[rid]['summary']['target_feature'] or 'clean control'}) · "
-                f"{run_map[rid]['summary']['recommendation_outcome']} [{rid}]"
-            ),
+            format_func=lambda rid: run_label(run_map[rid], run_ids.index(rid) + 1),
             key=sel_key,
         )
         chosen_run = run_map[chosen_run_id]
@@ -2604,21 +2757,23 @@ def _render_dataset_detail_page(
                 st.plotly_chart(plot_history_trends(ds_runs, theme=theme), theme=None, width="stretch")
                 n_ds_lbl = sum(1 for r in ds_runs if r["summary"].get("clean_mae") is not None)
                 render_chart_oneline(
-                    f"<strong>Dataset MAE History Graph:</strong> Compares Clean, Corrupted, and Repaired MAE across <strong>{n_ds_lbl}</strong> "
-                    "labelled runs for this file."
+                    f"<strong>Dataset MAE History Graph:</strong> Compares average error before the test, after it and after any suggested fix across <strong>{n_ds_lbl}</strong> "
+                    "tests with actual answers. Lower error is better."
                 )
-                st.dataframe(pd.DataFrame(_build_history_summary_rows(ds_runs)), width="stretch", hide_index=True)
+                _show_table(pd.DataFrame(_build_history_summary_rows(ds_runs)), width="stretch", hide_index=True)
     else:
         st.session_state["profile_detail_run_id"] = None
 
     # Compact stage readiness strip (Steps 01-06)
     diag_status = (chosen_run.get("diagnosis") or {}).get("overall_status") if chosen_run else None
     rec_outcome = (chosen_run.get("summary") or {}).get("recommendation_outcome") if chosen_run else None
+    scope = saved_recovery_scope(chosen_run or {})
+    review_open = scope["review"]
     readiness_steps = [
         {"num": "01", "label": "Upload & Validation", "status": "Completed", "tone": "ok"},
         {
             "num": "02",
-            "label": "Baseline & Freeze",
+            "label": "Baseline Training",
             "status": "Frozen" if detail_art is not None else "Pending",
             "tone": "ok" if detail_art is not None else "warn",
         },
@@ -2633,34 +2788,27 @@ def _render_dataset_detail_page(
             "label": "Diagnosis",
             "status": (
                 "Manual Review"
-                if diag_status == "manual_review_required"
+                if diag_status in ("manual_review_required", "schema_invalid")
                 else ("Completed" if chosen_run is not None else "Pending")
             ),
             "tone": (
                 "warn"
-                if (chosen_run is None or diag_status == "manual_review_required")
+                if (chosen_run is None or diag_status in ("manual_review_required", "schema_invalid"))
                 else "ok"
             ),
         },
         {
             "num": "05",
-            "label": "Recovery & Evaluation",
-            "status": (
-                "Rejected / Review"
-                if rec_outcome in ("manual_review_required", "rejected_harmful_or_no_gain")
-                else ("Completed" if chosen_run is not None else "Pending")
-            ),
-            "tone": (
-                "warn"
-                if chosen_run is None
-                else ("err" if rec_outcome == "rejected_harmful_or_no_gain" else ("warn" if rec_outcome == "manual_review_required" else "ok"))
-            ),
+            "label": "Recovery",
+            "status": scope["outcome"] if chosen_run else "Pending",
+            "tone": ("err" if rec_outcome == "rejected_harmful_or_no_gain" else
+                     "warn" if not chosen_run or review_open else "ok"),
         },
         {
             "num": "06",
             "label": "Final Report",
-            "status": "Saved" if chosen_run is not None else "Pending",
-            "tone": "ok" if chosen_run is not None else "warn",
+            "status": "Saved · review needed" if review_open else ("Saved" if chosen_run else "Pending"),
+            "tone": "ok" if chosen_run and not review_open else "warn",
         },
     ]
     render_workflow_readiness_strip(
@@ -2680,30 +2828,26 @@ def _render_dataset_detail_page(
         f"Completed · {val_status_txt}",
         "ok",
         "database",
-        "Original CSV file check, schema roles, data types, missing values, splitting, and profiling distributions.",
+        "We checked the column names, number of rows and answers. Your original CSV stays unchanged.",
     )
     missing_cells = int(clean_df.isna().sum().sum())
     completeness = float(1.0 - clean_df.isna().mean().mean())
     n_warnings = len(val_info.get("warnings") or [])
     render_stage_narrative(
-        user_did=(
-            f"Uploaded <code>{html.escape(str(record['file_name']))}</code> and selected target "
-            f"<code>{html.escape(str(schema.target_column))}</code>, date column "
-            f"<code>{html.escape(str(schema.date_column or 'None'))}</code>, and random seed <strong>{int(record['seed'])}</strong>."
-        ),
-        system_processed=(
-            "Verified CSV encoding, header uniqueness, minimum row threshold, numeric/categorical types, finite target values, "
-            "and leakage-column exclusions without altering the original file."
-        ),
+        user_did=f"You chose <strong>{html.escape(schema.target_column)}</strong> as the number to predict.",
+        system_processed="We checked for blanks and grouped the rows for learning and testing.",
         actual_result=(
-            f"<strong>{int(clean_df.shape[0]):,}</strong> rows × <strong>{int(clean_df.shape[1])}</strong> columns validated "
-            f"(completeness <strong>{completeness:.1%}</strong>, <strong>{missing_cells:,}</strong> missing cells, "
-            f"<strong>{n_warnings}</strong> warning{'s' if n_warnings != 1 else ''}; SHA-256 <code>{html.escape(str(record['dataset_hash']))}</code>)."
+            f"<strong>{len(clean_df):,} rows and {len(clean_df.columns):,} columns</strong>. "
+            f"{missing_cells:,} blank cells. {completeness:.1%} of cells are filled."
         ),
-        significance=(
-            "Establishes an immutable dataset profile and isolated train/validation/test boundaries so downstream training and tests stay reproducible."
-        ),
+        significance=("Review the warnings below, then check the model in Step 2." if n_warnings
+                      else "The file is ready. Continue to Step 2."),
     )
+    with st.expander("Advanced Details · Saved file"):
+        _show_details({key: record.get(key) for key in (
+            "dataset_id", "dataset_hash", "uploaded_at", "last_analyzed_at", "validation_summary",
+            "seed", "schema", "baseline_model_hash", "baseline_model_version",
+        )})
     render_dataset_detail_summary(
         record,
         clean_df,
@@ -2727,64 +2871,50 @@ def _render_dataset_detail_page(
     st.divider()
 
     # =========================================================================
-    # STEP 02 - Baseline Training & Freeze
+    # STEP 02 - Baseline Training
     # =========================================================================
     if detail_art is not None:
         render_workflow_step_header(
             "02",
-            "Baseline Training & Freeze",
+            "Baseline Training",
             "Completed · Frozen",
             "ok",
             "cpu",
-            "Model parameters, split row counts, clean error metrics, generalization check, and diagnostic graphs.",
+            "The baseline is the starting model. It stays frozen so every test uses the same model.",
         )
         tr_rows = int(detail_art.baseline_metrics["train"]["n_rows"])
         va_rows = int(detail_art.baseline_metrics["validation"]["n_rows"])
         te_rows = int(detail_art.baseline_metrics["test"]["n_rows"])
         te_mae = float(detail_art.baseline_metrics["test"]["mae"])
-        te_rmse = float(detail_art.baseline_metrics["test"]["rmse"])
-        te_r2 = float(detail_art.baseline_metrics["test"]["r2"])
+
         render_stage_narrative(
-            user_did=(
-                f"Trained and froze the baseline regression pipeline on <code>{html.escape(str(record['file_name']))}</code> "
-                f"using seed <strong>{int(detail_art.seed)}</strong>."
-            ),
+            user_did=f"You trained a model to predict <strong>{html.escape(schema.target_column)}</strong>.",
             system_processed=(
-                f"Fitted <code>RandomForestRegressor</code> and auxiliary <code>IsolationForest</code> strictly on the "
-                f"<strong>{tr_rows:,}</strong> training rows, tuned policy thresholds on <strong>{va_rows:,}</strong> validation rows, "
-                f"and scored clean performance on <strong>{te_rows:,}</strong> untouched held-out test rows."
+                f"It learned patterns from <strong>{tr_rows:,}</strong> rows. Another {va_rows:,} rows helped set repair rules."
             ),
             actual_result=(
-                f"Frozen model <code>{html.escape(str(detail_art.model_hash))}</code> (<code>{html.escape(str(detail_art.model_version))}</code>) achieved "
-                f"Held-Out Test MAE <strong>{te_mae:,.2f} {html.escape(unit_label)}</strong>, "
-                f"RMSE <strong>{te_rmse:,.2f} {html.escape(unit_label)}</strong>, and R² <strong>{te_r2:.3f}</strong>."
+                f"Across {te_rows:,} new test rows, predictions were off by "
+                f"<strong>{display_number(te_mae)} {html.escape(unit_label)}</strong> on average."
             ),
-            significance=(
-                "Locking this model prevents retraining or data leakage when simulating faults and evaluating candidate fixes later."
-            ),
+            significance="Use this starting result as a guide. In Step 3, compare the same rows before and after a change.",
         )
-        render_model_details_cards(detail_art)
         _render_baseline_results_panel(art=detail_art, splits=splits, schema=schema, theme=theme)
     else:
         render_workflow_step_header(
             "02",
-            "Baseline Training & Freeze",
+            "Baseline Training",
             "Pending",
             "pending",
             "cpu",
-            "Train and freeze a baseline model on this dataset's training split to unlock simulation and diagnosis.",
+            "Train a model before testing a problem.",
         )
         rc = splits.split_metadata["row_counts"]
         render_stage_narrative(
-            user_did="Validated and saved this dataset profile, but have not trained its baseline model yet.",
-            system_processed=(
-                f"Prepared clean disjoint splits (<strong>{rc['train']:,}</strong> train / <strong>{rc['validation']:,}</strong> validation / "
-                f"<strong>{rc['test']:,}</strong> test) ready for fitting without modifying original data."
-            ),
-            actual_result="Pending — no frozen baseline artifact exists for this dataset configuration.",
-            significance="A frozen baseline model is required before incidents can be simulated or repairs verified.",
+            user_did="Your file passed the checks.",
+            system_processed=f"Rows for learning — {rc['train']:,}. For checking fixes — {rc['validation']:,}. For testing — {rc['test']:,}.",
+            actual_result="No matching saved model is available.",
+            significance="Open Dataset & Baseline below and train a model to start a new test.",
         )
-        st.info("Baseline not trained yet.")
         render_dataset_split_summary(splits.split_metadata)
         if st.button("Open in Dataset & Baseline to Train", key=f"detail_go_train_{record['dataset_id']}"):
             _activate_stored_dataset(record)
@@ -2810,24 +2940,15 @@ def _render_dataset_detail_page(
             "zap",
             "No saved incident simulation exists for this dataset yet.",
         )
-        render_stage_narrative(
-            user_did="No incident scenario has been simulated and saved for this dataset yet.",
-            system_processed="Waiting for an evaluation batch, failure scenario, target feature, and incident seed.",
-            actual_result="Pending — run an experiment in Incident Simulator and evaluate repairs to record this stage.",
-            significance="Creates a reproducible, isolated corrupted copy to test model sensitivity without altering original splits.",
-        )
-        st.info(
-            "Stage 03 is pending. Load this dataset (with a frozen baseline), run a scenario on **Incident Simulator**, "
-            "and click **Evaluate Repair** on **Diagnosis & Recovery** to persist a complete workflow."
-        )
+        st.info("Load this file and its model. In **Incident Simulator**, choose a problem and click **Run Experiment**. Only a copy will change. Use **Evaluate Repair** in **Diagnosis & Recovery** to save the results.")
     else:
         inc_cfg = chosen_run.get("incident_config") or {}
         eval_dict = chosen_run.get("evaluation") or {}
         cs = chosen_run.get("summary") or {}
         scen_raw = str(cs.get("scenario") or inc_cfg.get("scenario") or "unknown")
         t_feat = cs.get("target_feature") or inc_cfg.get("target_feature")
-        sev_lbl = str(cs.get("severity_label") or inc_cfg.get("severity_label") or "none")
-        batch_lbl = friendly_batch_label(
+
+        batch_lbl = display_batch_label(
             chosen_run.get("evaluation_split"),
             visual_art.get("evaluation_batch_label") if visual_art else None,
         )
@@ -2835,40 +2956,32 @@ def _render_dataset_detail_page(
         n_mutated = (
             int(visual_art["n_mutated_rows"])
             if visual_art and visual_art.get("n_mutated_rows") is not None
-            else (0 if scen_raw == "clean" else int((inc_cfg.get("parameters") or {}).get("n_affected", 0) or 0))
+            else (0 if scen_raw == "clean" else (inc_cfg.get("parameters") or {}).get("n_affected"))
         )
 
         render_workflow_step_header(
             "03",
             "Incident Simulation",
-            f"Completed · {chosen_run['run_id']}",
+            "Saved",
             "ok",
             "zap",
-            "Controlled corruption injected into an isolated evaluation copy while preserving clean splits and the frozen model.",
+            "We tested a separate copy. Your CSV and the frozen model stayed the same.",
         )
         clean_m = eval_dict.get("clean_metrics") or {}
         corr_m = eval_dict.get("corrupted_metrics") or {}
-        if cs.get("has_labels") and clean_m.get("mae") is not None and corr_m.get("mae") is not None:
+        count = f"{n_mutated:,} of {n_total:,} rows affected." if n_mutated is not None and n_total else "Row count unavailable."
+        if clean_m.get("mae") is not None and corr_m.get("mae") is not None:
             step3_result = (
-                f"Mutated <strong>{n_mutated:,} / {n_total:,}</strong> rows. Clean MAE moved from "
-                f"<strong>{float(clean_m['mae']):,.2f}</strong> to Corrupted MAE "
-                f"<strong>{float(corr_m['mae']):,.2f} {html.escape(unit_label)}</strong>."
+                f"{count} Average error went from <strong>{display_number(clean_m['mae'])}</strong> to "
+                f"<strong>{display_number(corr_m['mae'])} {html.escape(unit_label)}</strong>."
             )
         else:
-            step3_result = f"Mutated <strong>{n_mutated:,} / {n_total:,}</strong> rows on an unlabelled evaluation batch."
-
+            step3_result = f"{count} No error comparison was available."
         render_stage_narrative(
-            user_did=(
-                f"Selected <strong>{html.escape(batch_lbl)}</strong>, scenario <code>{html.escape(scen_raw)}</code>, "
-                f"feature <code>{html.escape(str(t_feat or 'None'))}</code>, severity <strong>{html.escape(sev_lbl)}</strong>, "
-                f"and incident seed <strong>{int(chosen_run.get('seed', 42))}</strong>."
-            ),
-            system_processed=(
-                "Cloned the selected evaluation batch into an isolated deep copy and applied deterministic mutations "
-                "without changing the stored CSV or frozen baseline."
-            ),
+            user_did=html.escape(batch_lbl),
+            system_processed=html.escape(experiment_change(scen_raw, t_feat, inc_cfg.get("parameters") or {})),
             actual_result=step3_result,
-            significance="Measures how strongly this specific data fault shifts frozen-model inputs and predictions.",
+            significance="Check Step 4 to see what the app noticed on its own.",
         )
 
         st.markdown(
@@ -2888,6 +3001,8 @@ def _render_dataset_detail_page(
             k_arr = np.asarray(visual_art["corrupted_predictions"], dtype=float)
             if len(c_arr) > 0 and len(c_arr) == len(k_arr):
                 mean_pred_drift = float(np.mean(k_arr - c_arr))
+                if len(c_arr) < n_total:
+                    st.caption(f"The charts use {len(c_arr):,} saved examples from {n_total:,} rows. Error scores use the full group.")
 
         st.markdown(
             build_incident_impact_html(
@@ -2931,8 +3046,8 @@ def _render_dataset_detail_page(
                 c_med_txt = f"{float(c_vals.median()):,.2f}" if len(c_vals) > 0 else "N/A"
                 k_med_txt = f"{float(k_vals.median()):,.2f}" if len(k_vals) > 0 else "N/A"
                 render_chart_oneline(
-                    f"<strong>Distribution Shift Graph (<code>{html.escape(p_feat)}</code>):</strong> Corrupted median is "
-                    f"<strong>{k_med_txt}</strong> vs clean <strong>{c_med_txt}</strong>, showing how the fault altered feature values."
+                    f"<strong>Values (<code>{html.escape(p_feat)}</code>):</strong> Middle value on the copy is "
+                    f"<strong>{k_med_txt}</strong> vs original <strong>{c_med_txt}</strong>. Taller bars mean more rows in that range."
                 )
             with v2:
                 st.plotly_chart(
@@ -2947,14 +3062,14 @@ def _render_dataset_detail_page(
                 )
                 drift_txt = f"{mean_pred_drift:+,.2f}" if mean_pred_drift is not None else "0.00"
                 render_chart_oneline(
-                    f"<strong>Prediction Drift Graph:</strong> Average prediction shifted by <strong>{drift_txt} "
-                    f"{html.escape(unit_label)}</strong> relative to the clean reference line."
+                    f"<strong>Prediction changes:</strong> Average prediction shifted by <strong>{drift_txt} "
+                    f"{html.escape(unit_label)}</strong> in the saved rows. Dots on the diagonal are unchanged."
                 )
 
             sample_muts = visual_art.get("sample_mutated_rows") or []
             if sample_muts:
-                with st.expander("Sample Mutated Rows (Clean vs Corrupted Comparison)"):
-                    st.dataframe(pd.DataFrame(sample_muts), width="stretch", hide_index=True)
+                with st.expander("See sample rows before and after"):
+                    _show_samples(pd.DataFrame(sample_muts), p_feat)
         else:
             findings_list = (chosen_run.get("diagnosis") or {}).get("feature_findings") or []
             v1, v2 = st.columns(2)
@@ -2965,8 +3080,8 @@ def _render_dataset_detail_page(
                     width="stretch",
                 )
                 render_chart_oneline(
-                    f"<strong>Saved Distribution Shift Summary (<code>{html.escape(str(t_feat or 'top feature'))}</code>):</strong> "
-                    "Compares clean training reference rates against the saved simulated batch."
+                    f"<strong>Saved column checks (<code>{html.escape(str(t_feat or 'top feature'))}</code>):</strong> "
+                    "Higher bars mean more unusual values or blanks. Only the blank rate has a training comparison."
                 )
             with v2:
                 st.plotly_chart(
@@ -2976,11 +3091,10 @@ def _render_dataset_detail_page(
                 )
                 render_chart_oneline(
                     f"<strong>Saved Prediction Impact Graph ({html.escape(unit_label)}):</strong> "
-                    "Compares clean reference MAE/RMSE against corrupted batch error from the saved run."
+                    "Shorter bars mean smaller errors. Without actual answers there is no error score."
                 )
             st.caption(
-                "Note: Row-level scatter & histogram samples were not stored for this earlier saved run; "
-                "newly evaluated runs automatically save full distribution-shift and prediction-drift arrays without rerunning."
+                "This saved test has no detailed chart samples. These charts use the saved summary."
             )
 
     st.divider()
@@ -2995,15 +3109,9 @@ def _render_dataset_detail_page(
             "Pending",
             "pending",
             "search",
-            "Truth-blind statistical and anomaly diagnosis runs automatically once an incident batch is simulated.",
+            "After you run a test, the app looks for unusual values without knowing what you changed.",
         )
-        render_stage_narrative(
-            user_did="Waiting for an incident simulation run.",
-            system_processed="Will inspect every column against the clean training profile without reading simulator ground truth.",
-            actual_result="Pending.",
-            significance="Identifies the broken feature(s), probable cause, severity score, and whether manual human review is required.",
-        )
-        st.info("Stage 04 is pending until an experiment is run for this dataset.")
+        st.info("Run a test in Incident Simulator. Then open Diagnosis & Recovery to see what the app found.")
     else:
         diag_dict = chosen_run.get("diagnosis") or {}
         eval_dict = chosen_run.get("evaluation") or {}
@@ -3011,7 +3119,7 @@ def _render_dataset_detail_page(
         flagged_list = list(diag_dict.get("flagged_features") or [])
         overall_diag = str(diag_dict.get("overall_status") or "unknown")
         diag_tone = "warn" if overall_diag in ("manual_review_required", "incident_detected") else ("err" if overall_diag == "schema_invalid" else "ok")
-        diag_badge = overall_diag.replace("_", " ").title()
+        diag_badge = "No problem detected" if overall_diag == "clean" else plain(overall_diag)
 
         render_workflow_step_header(
             "04",
@@ -3019,33 +3127,30 @@ def _render_dataset_detail_page(
             diag_badge,
             diag_tone,
             "search",
-            "Truth-blind column statistics, KS/Wasserstein drift checks, schema checks, and Isolation Forest anomaly scoring.",
+            "The checker compared the copy with training rows without knowing what you changed.",
         )
         row_anom = diag_dict.get("row_anomaly_summary") or {}
         anom_pct_txt = f"{float(row_anom['anomaly_rate']):.1%}" if row_anom.get("anomaly_rate") is not None else "N/A"
         render_stage_narrative(
-            user_did="Submitted the simulated batch to ModelReplay's truth-blind diagnostic inspector.",
-            system_processed=(
-                "Evaluated missingness shifts, median scale ratios, two-sample KS tests, schema bounds, extreme outliers, "
-                "unseen categories, and multivariate Isolation Forest row anomalies against the frozen training reference."
-            ),
+            user_did="You tested a copy of the selected rows.",
+            system_processed="The app looked for blanks, extreme numbers, changes in units and new categories.",
             actual_result=(
-                f"Status <code>{html.escape(overall_diag)}</code>: flagged <strong>{len(flagged_list)}</strong> feature(s) "
-                f"({html.escape(', '.join(flagged_list) or 'None')}); Isolation Forest flagged <strong>{anom_pct_txt}</strong> of rows."
+                f"Columns flagged — <strong>{html.escape(', '.join(flagged_list) or 'None')}</strong>. "
+                f"Share of rows that looked unusual — <strong>{anom_pct_txt}</strong>."
             ),
-            significance="Isolates probable root causes objectively and surfaces manual-review warnings before any repair is attempted.",
+            significance="Review any warnings below. Compare the suspected cause with Step 3, then check the repair results.",
         )
 
         status_map = {
-            "clean": ("Clean Batch", "mr-pill-ok"),
-            "benign_drift": ("Benign Drift (No Error Flagged)", "mr-pill-info"),
+            "clean": ("No problem detected", "mr-pill-ok"),
+            "benign_drift": ("Small changes within limits", "mr-pill-info"),
             "incident_detected": ("Incident Detected", "mr-pill-warn"),
             "manual_review_required": ("Manual Review Required", "mr-pill-err"),
-            "schema_invalid": ("Schema Invalid", "mr-pill-err"),
+            "schema_invalid": ("Required data missing or invalid", "mr-pill-err"),
         }
         s_label, s_cls = status_map.get(overall_diag, (diag_badge, "mr-pill-info"))
         st.markdown(
-            f'<span class="mr-status-pill {s_cls}">{html.escape(s_label)}</span> &nbsp; {html.escape(str(diag_dict.get("summary_message") or ""))}',
+            f'<span class="mr-status-pill {s_cls}">{html.escape(s_label)}</span>',
             unsafe_allow_html=True,
         )
 
@@ -3062,54 +3167,49 @@ def _render_dataset_detail_page(
                 top_f = max(findings, key=lambda r: float(r.get("severity_score", 0.0)))
                 render_chart_oneline(
                     f"<strong>Column Severity Graph:</strong> Highest score is <code>{html.escape(str(top_f['feature']))}</code> "
-                    f"(<strong>{float(top_f['severity_score']):.2f}</strong>, {html.escape(str(top_f['suspected_cause']))}), "
-                    "detected against clean training bounds."
+                    f"(<strong>{float(top_f['severity_score']):,.2f}</strong>, {html.escape(cause(top_f))}), "
+                    "compared with training rows. Higher scores mean larger differences."
                 )
         with d_right:
             if row_anom.get("anomaly_rate") is not None:
                 st.plotly_chart(
                     plot_anomaly_gauge(
                         float(row_anom["anomaly_rate"]),
-                        float(row_anom.get("train_baseline_anomaly_rate", 0.03)),
+                        row_anom.get("train_baseline_anomaly_rate"),
                         theme=theme,
                     ),
                     theme=None,
                     width="stretch",
                 )
                 render_chart_oneline(
-                    f"<strong>Row Anomaly Chart:</strong> Flags <strong>{float(row_anom['anomaly_rate']):.1%}</strong> of rows "
-                    f"({row_anom.get('anomaly_count', 0)}/{row_anom.get('total_rows', 0)}) vs "
-                    f"{float(row_anom.get('train_baseline_anomaly_rate', 0.03)):.1%} clean baseline."
+                    f"<strong>{anom_pct_txt}</strong> of rows looked unusual. A high share is a reason to check the rows, not proof of a mistake."
                 )
 
         if findings:
-            st.dataframe(pd.DataFrame(_build_diagnosis_rows(findings)), width="stretch", hide_index=True)
+            _show_findings(findings)
+        with st.expander("Advanced Details · Diagnosis and detection scores"):
+            _show_details(diag_dict)
+            _show_details(eval_dict.get("detector_scores", {}))
 
     st.divider()
 
     # =========================================================================
-    # STEP 05 - Recovery & Evaluation
+    # STEP 05 - Recovery
     # =========================================================================
     if chosen_run is None:
         render_workflow_step_header(
             "05",
-            "Recovery & Evaluation",
+            "Recovery",
             "Pending",
             "pending",
             "shield",
-            "Isolated candidate repair evaluation and MAE/RMSE/R² recovery verification.",
+            "Each possible fix is checked on a separate copy. Your original file stays unchanged.",
         )
-        render_stage_narrative(
-            user_did="Waiting for an evaluated experiment run.",
-            system_processed="Will test constrained repair candidates on separate batch copies using the frozen baseline model.",
-            actual_result="Pending.",
-            significance="Proves whether a proposed fix reverses corruption error without harming model performance.",
-        )
-        st.info("Stage 05 is pending until repairs are evaluated on Diagnosis & Recovery.")
+        st.info("Click **Evaluate Repair** in Diagnosis & Recovery to check fixes and save the result.")
     else:
         ev_dict = chosen_run.get("evaluation") or {}
         cs = chosen_run.get("summary") or {}
-        policy_dict = chosen_run.get("repair_policy") or {}
+
         outcome = str(cs.get("recommendation_outcome") or ev_dict.get("recommendation_outcome") or "unknown")
         rec_id = ev_dict.get("recommended_candidate_id") or cs.get("recommended_candidate_id")
         cand_evals = list(ev_dict.get("candidate_evaluations") or [])
@@ -3121,44 +3221,42 @@ def _render_dataset_detail_page(
 
         render_workflow_step_header(
             "05",
-            "Recovery & Evaluation",
-            outcome.replace("_", " ").title(),
-            outcome_tone,
+            "Recovery",
+            scope["outcome"],
+            "warn" if review_open else outcome_tone,
             "shield",
-            "Isolated repair candidates, safety constraint checks, Clean/Corrupted/Repaired MAE, RMSE, R², and error recovery %.",
+            "The model stayed frozen. Each repair was tried on its own copy, leaving your upload unchanged.",
         )
 
         rec_pct_val = cs.get("recovery_pct")
-        rec_pct_seg = f" ({float(rec_pct_val):.1f}% of incident MAE penalty reversed)" if rec_pct_val is not None else ""
         render_stage_narrative(
-            user_did="Triggered isolated candidate repair evaluation against the frozen baseline model.",
-            system_processed=(
-                f"Generated <strong>{len(cand_evals)}</strong> candidate copy/copies under policy "
-                f"<code>{html.escape(str(policy_dict.get('policy_version') or 'frozen'))}</code>, checked schema &amp; diversity rules, "
-                "and verified frozen-model error before recommending any candidate."
-            ),
-            actual_result=(
-                f"Outcome <code>{html.escape(outcome)}</code> · Recommended repair: "
-                f"<code>{html.escape(str(rec_id or 'None'))}</code>{rec_pct_seg}."
-            ),
-            significance="Measures how much corruption penalty was recovered while blocking fixes that fail constraints or increase error.",
+            user_did="You asked the app to check possible fixes.",
+            system_processed="The app checked whether the values stayed within limits and whether predictions could be measured.",
+            actual_result=html.escape(repair_result(chosen_run, unit_label)),
+            significance="Check any warnings and compare the scores below before using a fix. Step 6 has your saved report.",
         )
-
-        _render_outcome_banner(outcome, rec_id)
-        for note in ev_dict.get("notes", []):
-            st.warning(note)
+        if scope["repaired"] and scope["pending"]:
+            st.warning(f"Repaired on the test copy: **{', '.join(scope['repaired'])}**. "
+                       f"Still needs review: **{', '.join(scope['pending'])}**. "
+                       "Lower prediction error does not clear this warning.")
+        else:
+            _render_outcome_banner(outcome, rec_id)
+        _show_notes(ev_dict.get("notes", []))
+        if warnings_html:
+            st.markdown(warnings_html, unsafe_allow_html=True)
+        st.write(METRIC_GUIDE)
 
         st.markdown(build_recovery_comparison_html(ev_dict, target_unit=unit_label), unsafe_allow_html=True)
-
-        if rec_pct_val is not None and float(rec_pct_val) > 0:
-            st.caption(
-                f"Error Recovery Progress: **{float(rec_pct_val):.1f}%** of incident MAE penalty reversed (measures error restoration, not model accuracy)"
-            )
-            st.progress(min(max(float(rec_pct_val) / 100.0, 0.0), 1.0))
 
         clean_m = ev_dict.get("clean_metrics") or {}
         corr_m = ev_dict.get("corrupted_metrics") or {}
         if cs.get("has_labels") and clean_m and corr_m:
+            st.markdown(
+                build_recovery_scale_html(
+                    rec_pct_val, clean_m.get("mae"), cs.get("repaired_mae"), unit_label,
+                ),
+                unsafe_allow_html=True,
+            )
             w_col, m_col = st.columns(2)
             with w_col:
                 st.plotly_chart(
@@ -3175,8 +3273,8 @@ def _render_dataset_detail_page(
                 )
                 rep_s = f" to <strong>{float(cs['repaired_mae']):,.2f}</strong> after repair" if cs.get("repaired_mae") is not None else ""
                 render_chart_oneline(
-                    f"<strong>MAE Recovery Waterfall:</strong> MAE moved from <strong>{float(clean_m['mae']):,.2f}</strong> to "
-                    f"<strong>{float(corr_m['mae']):,.2f}</strong>{rep_s} ({html.escape(unit_label)}), showing error added vs recovered."
+                    f"<strong>Average error:</strong> MAE moved from <strong>{float(clean_m['mae']):,.2f}</strong> to "
+                    f"<strong>{float(corr_m['mae']):,.2f}</strong>{rep_s} ({html.escape(unit_label)}), where lower values mean smaller errors."
                 )
             with m_col:
                 st.plotly_chart(
@@ -3185,8 +3283,8 @@ def _render_dataset_detail_page(
                     width="stretch",
                 )
                 render_chart_oneline(
-                    f"<strong>Candidate MAE &amp; RMSE Graph:</strong> Compares Clean, Corrupted, and candidate fixes "
-                    f"(recommended: <code>{html.escape(str(rec_id or 'None'))}</code>) in {html.escape(unit_label)}."
+                    f"<strong>Error by option:</strong> Shorter bars mean smaller mistakes "
+                    f"(recommended: <code>{html.escape(plain(rec_id))}</code>) in {html.escape(unit_label)}."
                 )
 
         if (
@@ -3201,7 +3299,7 @@ def _render_dataset_detail_page(
             fallback_feat = schema.eligible_simulation_features[0] if schema.eligible_simulation_features else "feature"
             p_feat = str(visual_art.get("target_feature") or fallback_feat)
             f_unit = str(visual_art.get("feature_unit") or "")
-            rep_lbl = str(visual_art.get("repaired_label") or "Repaired")
+            rep_lbl = "Suggested fix"
             c_ser = pd.Series(visual_art["clean_feature_values"], dtype=float)
             k_ser = pd.Series(visual_art["corrupted_feature_values"], dtype=float)
             r_ser = pd.Series(visual_art["repaired_feature_values"], dtype=float)
@@ -3225,8 +3323,8 @@ def _render_dataset_detail_page(
                     width="stretch",
                 )
                 render_chart_oneline(
-                    f"<strong>Repaired Distribution Graph (<code>{html.escape(p_feat)}</code>):</strong> Compares Clean, Corrupted, and "
-                    f"<code>{html.escape(rep_lbl)}</code> feature distributions."
+                    f"<strong>Repaired Values (<code>{html.escape(p_feat)}</code>):</strong> Compare the original, test copy and "
+                    f"<code>{html.escape(rep_lbl)}</code> values. Taller bars mean more rows in that range."
                 )
             with r_col2:
                 st.plotly_chart(
@@ -3242,14 +3340,14 @@ def _render_dataset_detail_page(
                     width="stretch",
                 )
                 render_chart_oneline(
-                    f"<strong>Repaired Prediction Alignment Graph:</strong> Shows how <code>{html.escape(rep_lbl)}</code> shifts predictions back toward the clean reference diagonal."
+                    "Dots close to the diagonal are close to the original predictions. Compare error scores to judge the fix.",
                 )
 
         if cand_evals:
-            render_section_title("Candidate Repairs Comparison Table", "check")
-            st.dataframe(pd.DataFrame(_build_candidate_rows(cand_evals)), width="stretch", hide_index=True)
+            render_section_title("Compare possible fixes", "check")
+            _show_options(_build_candidate_rows(cand_evals))
 
-        st.markdown(build_recovery_explanation_html(chosen_run, target_unit=unit_label), unsafe_allow_html=True)
+        st.caption("The original file is unchanged. Continue to the final report to download these results.")
 
     st.divider()
 
@@ -3263,34 +3361,27 @@ def _render_dataset_detail_page(
             "Pending",
             "pending",
             "chart",
-            "Reproducible report summary, remaining warnings, and JSON/CSV download options.",
+            "Your report will appear here after you evaluate repairs.",
         )
-        render_stage_narrative(
-            user_did="No saved experiment report exists for this dataset yet.",
-            system_processed="Will archive the complete reproducible audit record in SQLite and JSON/CSV export formats once evaluated.",
-            actual_result="Pending.",
-            significance="Allows full workflow inspection, auditing, and export across sessions without recomputing results.",
-        )
-        st.info("Stage 06 is pending until an experiment is evaluated and saved.")
+        st.info("Choose Evaluate Repair in Diagnosis & Recovery to save a report, even if no fix is recommended.")
     else:
         render_workflow_step_header(
             "06",
             "Final Experiment Report",
-            f"Saved · {chosen_run['run_id']}",
-            "ok",
+            "Saved · review needed" if review_open else "Saved",
+            "warn" if review_open else "ok",
             "chart",
-            "Persisted audit record, remaining warnings, concise overall summary, and reproducible JSON/CSV exports.",
-        )
-        render_stage_narrative(
-            user_did=f"Saved and opened report <code>{html.escape(str(chosen_run['run_id']))}</code> for <code>{html.escape(str(record['file_name']))}</code>.",
-            system_processed="Persisted full experiment metadata, diagnosis findings, policy snapshot, and candidate metrics in SQLite and JSON.",
-            actual_result=f"Report <code>{html.escape(str(chosen_run['run_id']))}</code> restored cleanly without retraining or rerunning.",
-            significance="Completes the traceable end-to-end audit trail for this dataset and scenario.",
+            "Review the saved result below. Download CSV for a spreadsheet summary or JSON for all settings and results.",
         )
         st.markdown(
             build_final_report_summary_html(record, detail_art, chosen_run, target_unit=unit_label),
             unsafe_allow_html=True,
         )
+        _show_notes(ev_dict.get("notes", []))
+        if str(chosen_run.get("evaluation_split")).startswith("uploaded_"):
+            st.warning("Replay uses this dataset’s test rows. To repeat the test on the separate CSV, upload that CSV again in Incident Simulator.")
+        else:
+            st.caption("Replay starts a new test with the saved settings. The original report stays in Experiment History.")
 
         b1, b2, b3 = st.columns(3)
         with b1:
@@ -3323,8 +3414,8 @@ def _render_dataset_detail_page(
                 except Exception as exc:
                     st.error(f"Could not replay analysis: {exc}")
 
-        with st.expander("Full Reproducible Experiment Payload (JSON)", expanded=False):
-            st.json(chosen_run)
+        with st.expander("Advanced Details · Full saved report (JSON)", expanded=False):
+            _show_details(chosen_run)
 
 
 def _page_profile(theme: str) -> None:
@@ -3370,15 +3461,15 @@ def _page_profile(theme: str) -> None:
         st.session_state["profile_detail_run_id"] = None
 
     render_page_header(
-        "Profile — Saved Uploaded Datasets",
-        "Click any validated CSV filename to open its dedicated Dataset Details page.",
+        "Profile — Your saved files",
+        "Choose a file to see what was checked, what the model learned and how each test turned out.",
         "folder",
     )
 
     safe_name = html.escape(str(user["display_name"]))
     safe_handle = html.escape(str(user["username"]))
     safe_email = html.escape(str(user.get("email") or "Not provided"))
-    joined = str(user.get("created_at", ""))[:10]
+    joined = readable_date(user.get("created_at")).split(",")[0]
     acc_left, acc_right = st.columns([3, 1])
     with acc_left:
         st.markdown(
@@ -3395,13 +3486,13 @@ def _page_profile(theme: str) -> None:
 
     if not datasets:
         st.info(
-            "Your Profile is empty right now. Validate and update a CSV file on **Dataset & Baseline** and it will appear here."
+            "Your Profile is empty right now. Check and save a CSV file on **Dataset & Baseline** and it will appear here."
         )
         st.button("Go to Dataset & Baseline", type="primary", on_click=_navigate_to, args=("Dataset & Baseline",))
         return
 
     render_section_title("Uploaded & Validated Datasets", "database")
-    st.caption("Select a CSV filename to open its dedicated Dataset Details page and review the complete workflow walkthrough.")
+    st.caption("Open a file to review all six steps, download the original CSV or continue working.")
 
     for ds in datasets:
         matching_art = _find_matching_baseline(
@@ -3443,7 +3534,7 @@ def _page_profile(theme: str) -> None:
 
 def main() -> None:
     st.set_page_config(
-        page_title="ModelReplay — ML Failure & Recovery Lab",
+        page_title="ModelReplay — Check spreadsheet predictions",
         layout="wide",
         initial_sidebar_state="expanded",
     )

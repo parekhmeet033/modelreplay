@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import html
+from modelreplay.wording import (
+    RECOVERY_GUIDE, cause, display_number, evidence, experiment_change, plain, readable_date,
+    repair_result, review_action, saved_recovery_scope, warning_text,
+)
 from typing import Any
 
 import numpy as np
@@ -1183,7 +1187,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
     color: var(--mr-text-secondary);
 }}
 
-/* Dataset Split Summary */
+/* How the rows are used */
 .mr-split-wrap {{
     background-color: var(--mr-surface-alt);
     border: 1px solid var(--mr-border);
@@ -1891,6 +1895,69 @@ div[data-testid="stElementContainer"]:has(iframe[title="csv-picker-helper"]),
 div[data-testid="stElementContainer"]:has(iframe[title="session-cookie-helper"]) {{
     display: none !important;
 }}
+.mr-recovery-scale {{
+    margin: .6rem 0 2.5rem;
+    position: relative;
+    background: var(--mr-border);
+    height: 1rem;
+    border-radius: .35rem;
+}}
+.mr-recovery-fill {{
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(to right, var(--mr-accent) var(--baseline), var(--mr-info) var(--baseline));
+}}
+.mr-recovery-mark {{
+    position: absolute;
+    left: var(--baseline);
+    top: -.22rem;
+    height: 1.44rem;
+    border-left: 2px solid var(--mr-text);
+}}
+.mr-recovery-mark span {{
+    position: absolute;
+    top: 1.65rem;
+    right: 0;
+    white-space: nowrap !important;
+    color: var(--mr-text-secondary);
+}}
+
+.mr-narr-card, .mr-kv-card, .mr-gen-gap-card, .mr-detail-card, .mr-bm-card,
+.mr-report-card, .mr-split-card, .mr-feature-card, .mr-hier-step {{
+    padding: 1rem;
+    border: 0;
+    background-color: {t["surface"]};
+    box-shadow: 0 2px 8px rgba(0,0,0,.05);
+}}
+.mr-narr-text, .mr-bm-desc, .mr-step-sub, .mr-chart-note, .mr-residual-note,
+.mr-explain-body, .mr-explain-list, .mr-feature-desc, .mr-hier-step-desc,
+.mr-gen-note, .mr-gen-table td, .mr-profile-date, .mr-sidebar-status {{
+    color: {t["text_secondary"]};
+    font-size: .97rem;
+    line-height: 1.6;
+}}
+.mr-narr-kicker, .mr-bm-label, .mr-wf-pill-state, .mr-wf-pill-label,
+.mr-status-pill, .mr-gen-table th, .mr-step-num, .mr-wf-pill-num {{
+    font-size: .86rem;
+    text-transform: none;
+    letter-spacing: normal;
+}}
+.mr-kv-val, .mr-bm-value, .mr-detail-val, .mr-report-value {{ font-size: 1.15rem; }}
+[class^="mr-"], .mr-gen-table td, .mr-gen-table th, [class^="mr-"] code,
+[data-testid="stMetricValue"], [data-testid="stMetricValue"] div,
+[data-testid="stMetricLabel"] p, .stButton button p, [data-baseweb="select"] [title] {{
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    text-overflow: clip !important;
+    min-width: 0;
+}}
+[data-testid="stMetricValue"] {{ font-size: 1.35rem !important; line-height: 1.4; }}
+.mr-step-top, .mr-wf-pill-top, .mr-bm-group-head, .mr-sidebar-status-row {{ flex-wrap: wrap; }}
+@media(max-width: 1050px) {{
+    .mr-kv-grid, .mr-narr-grid, .mr-wf-pills, .mr-report-grid, .mr-detail-grid {{
+        grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr));
+    }}
+}}
 </style>
         """,
         unsafe_allow_html=True,
@@ -1926,14 +1993,12 @@ def build_profile_dataset_meta_html(
     experiment_count: int | None = None,
 ) -> str:
     """Build compact Profile list metadata (upload date + validation/baseline/experiment badges only)."""
-    date_txt = html.escape(str(uploaded_at or "")[:16].replace("T", " "))
-    if date_txt:
-        date_txt = f"{date_txt} UTC"
+    date_txt = readable_date(uploaded_at)
     val_label = html.escape(str(validation_status or "Validated").strip().title())
     if has_baseline:
-        base_pill = '<span class="mr-status-pill mr-pill-ok">Frozen Baseline</span>'
+        base_pill = '<span class="mr-status-pill mr-pill-ok">Saved model</span>'
     else:
-        base_pill = '<span class="mr-status-pill mr-pill-warn">Baseline Not Trained</span>'
+        base_pill = '<span class="mr-status-pill mr-pill-warn">Model not trained</span>'
     exp_pill = ""
     if experiment_count is not None:
         cnt = int(experiment_count)
@@ -1963,9 +2028,8 @@ def build_dataset_detail_summary_html(
 ) -> str:
     """Build full Dataset Profile summary cards & validation details for the dedicated detail page."""
     safe_file = html.escape(str(record.get("file_name") or "dataset.csv"))
-    safe_hash = html.escape(str(record.get("dataset_hash") or ""))
-    uploaded_str = html.escape(str(record.get("uploaded_at") or "")[:19].replace("T", " ")) + " UTC"
-    analyzed_str = html.escape(str(record.get("last_analyzed_at") or "")[:19].replace("T", " ")) + " UTC"
+    uploaded_str = readable_date(record.get("uploaded_at"))
+    analyzed_str = readable_date(record.get("last_analyzed_at"))
 
     n_rows = int(clean_df.shape[0])
     n_cols = int(clean_df.shape[1])
@@ -1977,46 +2041,45 @@ def build_dataset_detail_summary_html(
     target_col = html.escape(str(getattr(schema, "target_column", record.get("target_column", ""))))
     target_unit = html.escape(str(getattr(schema, "target_unit", "units") or "units"))
     date_col_raw = getattr(schema, "date_column", record.get("date_column"))
-    date_col = html.escape(str(date_col_raw)) if date_col_raw else "None (Seeded Random Split)"
-    seed_val = int(record.get("seed", split_metadata.get("seed", 42)))
-    split_method = html.escape(str(split_metadata.get("split_method") or "chronological"))
+    date_col = html.escape(str(date_col_raw)) if date_col_raw else "None (rows grouped at random)"
+
 
     saved_val = dict(record.get("validation_summary") or {})
     val_status = html.escape(str(saved_val.get("status") or "validated").title())
-    validated_at = html.escape(str(saved_val.get("validated_at") or record.get("uploaded_at") or "")[:19].replace("T", " "))
+    validated_at = readable_date(saved_val.get("validated_at") or record.get("uploaded_at"))
     warnings_list = list(saved_val.get("warnings") or validation_info.get("warnings") or [])
     if warnings_list:
         warn_html = (
             '<ul class="mr-chart-insights">'
-            + "".join(f"<li>{html.escape(str(w))}</li>" for w in warnings_list)
+            + "".join(f"<li>{html.escape(warning_text(w))}</li>" for w in warnings_list)
             + "</ul>"
         )
     else:
         warn_html = (
-            '<p class="mr-bm-desc">All validation checks passed cleanly (minimum rows, valid columns, numeric target, and finite values) with zero warnings.</p>'
+            '<p class="mr-bm-desc">The file passed the checks and is ready to use.</p>'
         )
 
     baseline_pill = (
-        '<span class="mr-status-pill mr-pill-ok">Frozen Baseline Ready</span>'
+        '<span class="mr-status-pill mr-pill-ok">Saved model ready</span>'
         if has_baseline
-        else '<span class="mr-status-pill mr-pill-warn">Baseline Not Trained Yet</span>'
+        else '<span class="mr-status-pill mr-pill-warn">Model not trained yet</span>'
     )
 
     cards = [
         (
             "Original Dataset Summary",
             safe_file,
-            f"SHA-256: <code>{safe_hash}</code><br>Uploaded: {uploaded_str}<br>Last used: {analyzed_str}",
+            f"Uploaded: {uploaded_str}<br>Last used: {analyzed_str}",
         ),
         (
             "Rows, Columns & Missing Values",
             f"{n_rows:,} rows · {n_cols} columns",
-            f"Missing cells: <strong>{missing_cells:,}</strong> ({missing_pct:.2f}% across {cols_with_missing} columns). Original CSV preserved.",
+            f"Missing cells: <strong>{missing_cells:,}</strong> ({missing_pct:,.2f}% across {cols_with_missing} columns). Original CSV preserved.",
         ),
         (
-            "Selected Target, Date & Seed",
-            f"Target: <code>{target_col}</code>",
-            f"Unit: <code>{target_unit}</code> · Date column: <code>{date_col}</code><br>Seed: <strong>{seed_val}</strong> · Split: <strong>{split_method}</strong>",
+            "What to predict",
+            f"Predict <code>{target_col}</code>",
+            f"Unit: <code>{target_unit}</code> · Date column: <code>{date_col}</code>",
         ),
     ]
     cards_html = "".join(
@@ -2034,7 +2097,7 @@ def build_dataset_detail_summary_html(
         '<div class="mr-bm-group-head">'
         '<span class="mr-bm-group-title">Validation Results & Readiness</span>'
         '<span class="mr-profile-pills">'
-        f'<span class="mr-status-pill mr-pill-ok">{val_status}{f" · {validated_at} UTC" if validated_at else ""}</span>'
+        f'<span class="mr-status-pill mr-pill-ok">{val_status}{f" · {validated_at}" if validated_at else ""}</span>'
         f'{baseline_pill}'
         "</span>"
         "</div>"
@@ -2068,22 +2131,22 @@ def render_dataset_detail_summary(
 _SAVED_SCENARIO_LABELS: dict[str, str] = {
     "clean": "Clean (No Incident)",
     "missing_values": "Missing Values",
-    "unit_mismatch": "Unit Mismatch",
-    "numeric_spikes": "Numeric Spikes",
+    "unit_mismatch": "Wrong units",
+    "numeric_spikes": "Extreme numbers",
 }
 
 _SAVED_OUTCOME_DETAILS: dict[str, tuple[str, str, str, str]] = {
     "recommended_recovery": (
-        "Recommended Recovery",
+        "Repair suggested",
         "mr-pill-ok",
         "mr-report-card-ok",
-        "Verified repair safely improved model error.",
+        "Compare the average errors to see whether it helped.",
     ),
     "no_repair_needed": (
         "No Repair Needed",
         "mr-pill-info",
         "mr-report-card-info",
-        "Clean or minor drift within tolerance; no repair required.",
+        "The checks found no need for a fix.",
     ),
     "manual_review_required": (
         "Manual Review Required",
@@ -2092,16 +2155,16 @@ _SAVED_OUTCOME_DETAILS: dict[str, tuple[str, str, str, str]] = {
         "Human inspection required before applying a fix.",
     ),
     "rejected_harmful_or_no_gain": (
-        "Rejected (Harmful or No Gain)",
+        "No safe repair selected",
         "mr-pill-err",
         "mr-report-card-err",
         "Tested repair candidates did not safely improve error.",
     ),
     "unlabelled_diagnostics_only": (
-        "Unlabelled Diagnostics Only",
+        "Data checks only",
         "mr-pill-info",
         "mr-report-card-info",
-        "Ground-truth target missing; ran diagnostics only.",
+        "No actual answers were available to measure error.",
     ),
 }
 
@@ -2118,17 +2181,16 @@ def build_saved_run_metrics_html(run_record: dict[str, Any]) -> str:
     target_feature = cs.get("target_feature")
     severity_label = str(cs.get("severity_label") or "").strip()
     split_name = str(run_record.get("evaluation_split") or "").strip()
-    seed_val = run_record.get("seed")
+
 
     scenario_meta_parts: list[str] = []
     if target_feature:
-        scenario_meta_parts.append(f"Feature: <code>{html.escape(str(target_feature))}</code>")
-    if severity_label:
+        scenario_meta_parts.append(f"Column: <code>{html.escape(str(target_feature))}</code>")
+    if severity_label and severity_label != "none":
         scenario_meta_parts.append(f"Severity: <strong>{html.escape(severity_label)}</strong>")
-    if not scenario_meta_parts and split_name:
-        scenario_meta_parts.append(f"Split: <strong>{html.escape(split_name)}</strong>")
-    if seed_val is not None:
-        scenario_meta_parts.append(f"Seed: <strong>{html.escape(str(seed_val))}</strong>")
+    if split_name:
+        scenario_meta_parts.append(f"Rows: <strong>{html.escape(display_batch_label(split_name))}</strong>")
+
     scenario_desc = " · ".join(scenario_meta_parts) or "Simulated incident configuration."
 
     raw_outcome = str(cs.get("recommendation_outcome") or "unknown").strip()
@@ -2141,9 +2203,13 @@ def build_saved_run_metrics_html(run_record: dict[str, Any]) -> str:
             "Saved evaluation recommendation status.",
         ),
     )
+    scope = saved_recovery_scope(run_record)
+    if scope["review"] and scope["repaired"]:
+        outcome_label, pill_cls, card_accent_cls = scope["outcome"], "mr-pill-warn", "mr-report-card-warn"
+        outcome_note = "The repair covered only part of the findings."
     rec_id = cs.get("recommended_candidate_id")
     if rec_id and str(rec_id) not in ("no_repair_needed", "manual_review_required"):
-        outcome_desc = f"{outcome_note} Candidate: <code>{html.escape(str(rec_id))}</code>."
+        outcome_desc = f"{outcome_note} Option: <code>{html.escape(plain(rec_id))}</code>."
     else:
         outcome_desc = outcome_note
 
@@ -2156,31 +2222,31 @@ def build_saved_run_metrics_html(run_record: dict[str, Any]) -> str:
         mae_body_html = (
             '<div class="mr-report-mae-rows">'
             '<div class="mr-report-mae-row">'
-            '<span class="mr-report-mae-tag">Clean MAE</span>'
+            '<span class="mr-report-mae-tag">Original MAE</span>'
             f'<span class="mr-report-mae-val">{clean_val:,.2f}</span>'
             "</div>"
             '<div class="mr-report-mae-row">'
-            '<span class="mr-report-mae-tag">Corrupted MAE</span>'
+            '<span class="mr-report-mae-tag">Test copy MAE</span>'
             f'<span class="mr-report-mae-val">{corrupted_val:,.2f}</span>'
             "</div>"
             "</div>"
         )
-        mae_desc = f"Incident impact: <strong>{delta_val:+,.2f}</strong> MAE change."
+        mae_desc = f"Change in average error: <strong>{delta_val:+,.2f}</strong>."
     else:
-        mae_body_html = '<div class="mr-report-value">Unlabelled</div>'
-        mae_desc = "Ground-truth target labels were not included in this saved batch."
+        mae_body_html = '<div class="mr-report-value">No score</div>'
+        mae_desc = "Average error was unavailable for these rows."
 
     recovery_pct = cs.get("recovery_pct")
     repaired_mae = cs.get("repaired_mae")
     if recovery_pct is not None:
         rec_val_html = f'<div class="mr-report-value">{float(recovery_pct):,.1f}%</div>'
         if repaired_mae is not None:
-            rec_desc = f"Repaired MAE: <strong>{float(repaired_mae):,.2f}</strong> on the held-out batch."
+            rec_desc = f"Repaired MAE: <strong>{float(repaired_mae):,.2f}</strong> on these rows."
         else:
             rec_desc = "Share of incident error recovered toward the clean baseline."
     else:
         rec_val_html = '<div class="mr-report-value">N/A</div>'
-        rec_desc = "No recovery percentage applies for unlabelled or unrepaired runs."
+        rec_desc = "Recovery could not be measured or there was no extra error to remove."
 
     cards_html = (
         '<div class="mr-report-card">'
@@ -2194,7 +2260,7 @@ def build_saved_run_metrics_html(run_record: dict[str, Any]) -> str:
         f'<p class="mr-bm-desc">{outcome_desc}</p>'
         "</div>"
         '<div class="mr-report-card">'
-        '<div class="mr-bm-label">Clean → Corrupted MAE</div>'
+        '<div class="mr-bm-label">Average error (MAE)</div>'
         f"{mae_body_html}"
         f'<p class="mr-bm-desc">{mae_desc}</p>'
         "</div>"
@@ -2222,9 +2288,9 @@ def build_baseline_metrics_html(
     safe_target = html.escape(str(target_column or "target").strip() or "target")
 
     split_specs = [
-        ("train", "Training Dataset", "training rows used to fit the model"),
-        ("validation", "Validation Dataset", "unseen validation rows used to tune repair checks"),
-        ("test", "Held-Out Test Dataset", "unseen held-out test rows for the clean baseline"),
+        ("train", "Training rows", "training rows used to fit the model"),
+        ("validation", "Validation rows", "unseen validation rows used to tune repair checks"),
+        ("test", "Test rows", "unseen held-out test rows for the clean baseline"),
     ]
 
     groups_html: list[str] = []
@@ -2247,12 +2313,12 @@ def build_baseline_metrics_html(
             (
                 f"{split_label} · Root Mean Squared Error (RMSE)",
                 f'<span class="mr-bm-value">{rmse_val:,.2f}</span><span class="mr-bm-unit">{safe_unit}</span>',
-                f"Square-root of average squared error on {split_context}; larger prediction misses raise RMSE more than MAE.",
+                f"Large misses count more here. Lower is better.",
             ),
             (
-                f"{split_label} · R² (Explained Variation)",
-                f'<span class="mr-bm-value">{r2_val:.3f}</span><span class="mr-bm-pill">{r2_pct:.1f}% explained variation</span>',
-                f"Proportion of variation in <code>{safe_target}</code> explained by the model on {split_context}.",
+                f"{split_label} · R² (higher is better)",
+                f'<span class="mr-bm-value">{r2_val:.3f}</span><span class="mr-bm-pill">Best score is 1</span>',
+                f"Higher is better. A negative score means using the average would do better.",
             ),
         ]
 
@@ -2300,20 +2366,18 @@ def build_frozen_baseline_banner_html(
     target_unit: str,
 ) -> str:
     """Build a theme-aware banner clarifying that the baseline model is frozen for incident replay."""
-    safe_hash = html.escape(str(model_hash or ""))
-    safe_ver = html.escape(str(model_version or "rf-baseline-v1"))
+
     safe_unit = html.escape(str(target_unit or "units").strip() or "units")
     return (
         '<div class="mr-frozen-banner">'
         '<div class="mr-frozen-head">'
         f'<div class="mr-frozen-title">{svg_icon("lock", size=16)}'
-        '<span>Baseline Model Frozen · Protected Against Retraining</span></div>'
-        f'<span class="mr-frozen-badge">FROZEN · {safe_hash}</span>'
+        '<span>Model saved and frozen</span></div>'
+
         "</div>"
         '<p class="mr-frozen-desc">'
-        f"This trained baseline model (<code>{safe_ver}</code>, predicting in <code>{safe_unit}</code>) "
-        "is locked and <strong>will not be retrained or updated during incident replay</strong>. "
-        "All incident simulations, fault diagnoses, and repair checks run on isolated copies against this same reference."
+        f"The model predicts in <strong>{safe_unit}</strong>. It stays frozen, which means it learns nothing new "
+        "during a test. Open Incident Simulator to try a change on a separate copy."
         "</p>"
         "</div>"
     )
@@ -2342,24 +2406,24 @@ def summarize_dataset_split(
     specs = [
         (
             "train",
-            "Training Dataset",
-            "Fits the Random Forest prediction model and Isolation Forest anomaly detector so it learns normal relationships.",
+            "Training rows",
+            "The model learns from examples and records which values usually go together.",
             "",
             "mr-split-seg-train",
             "var(--mr-accent)",
         ),
         (
             "validation",
-            "Validation Dataset",
-            "Tunes repair acceptance checks and guardrail thresholds on unseen rows before running incident replay.",
+            "Validation rows",
+            "Separate rows help set the rules for checking repairs.",
             "is-val",
             "mr-split-seg-val",
             "var(--mr-info)",
         ),
         (
             "test",
-            "Held-Out Test Dataset",
-            "Remains strictly untouched during training and tuning to evaluate baseline error and run fair incident replay.",
+            "Test rows",
+            "The model never learns from these rows. They show how it handles new examples.",
             "is-test",
             "mr-split-seg-test",
             "var(--mr-warn)",
@@ -2406,16 +2470,16 @@ def build_dataset_split_summary_html(
     split_metadata: dict[str, Any] | None,
     baseline_metrics: dict[str, dict[str, float]] | None = None,
 ) -> str:
-    """Build Dataset Split Summary visual breakdown bar + 3 purpose cards using actual split counts."""
+    """Build How the rows are used visual breakdown bar + 3 purpose cards using actual split counts."""
     summary = summarize_dataset_split(split_metadata, baseline_metrics=baseline_metrics)
     total_rows = summary["total_rows"]
     if total_rows <= 0:
         return ""
 
     method_label = (
-        "Chronological date split"
+        "Grouped by date"
         if summary["split_method"] == "chronological"
-        else (f"Seeded random split (seed {summary['seed']})" if summary["seed"] is not None else "Seeded random split")
+        else "Rows grouped at random"
     )
 
     segments_html = "".join(
@@ -2453,7 +2517,7 @@ def build_dataset_split_summary_html(
     return (
         '<div class="mr-split-wrap">'
         '<div class="mr-bm-group-head">'
-        '<span class="mr-bm-group-title">Dataset Split Summary</span>'
+        '<span class="mr-bm-group-title">How the rows are used</span>'
         f'<span class="mr-bm-group-meta">{total_rows:,} rows · {html.escape(method_label)}</span>'
         "</div>"
         f'<div class="mr-split-bar">{segments_html}</div>'
@@ -2467,7 +2531,7 @@ def render_dataset_split_summary(
     split_metadata: dict[str, Any] | None,
     baseline_metrics: dict[str, dict[str, float]] | None = None,
 ) -> None:
-    """Render the Dataset Split Summary visual breakdown and purpose cards."""
+    """Render the How the rows are used visual breakdown and purpose cards."""
     html_out = build_dataset_split_summary_html(split_metadata, baseline_metrics=baseline_metrics)
     if html_out:
         st.markdown(html_out, unsafe_allow_html=True)
@@ -2506,53 +2570,28 @@ def summarize_generalization_analysis(
         if r2_drop >= 0.15:
             status = "underfit_and_gap"
             tone = "warn"
-            label = "Indicator: Potential Underfitting & Generalization Drop"
-            explanation = (
-                f"Both training R² ({train_r2:.3f}, {train_r2 * 100.0:.1f}%) and held-out test R² "
-                f"({test_r2:.3f}, {test_r2 * 100.0:.1f}%) remain below 55% explained variation, while test MAE "
-                f"rises by {mae_gap:+,.2f} {unit_safe}{mae_pct_txt}. This pattern can point toward missing predictive "
-                "signal together with extra variance on unseen rows."
-            )
+            label = "Low scores on both groups"
+            explanation = "The model may be missing useful patterns. R² fell further on new rows."
         else:
             status = "underfitting"
             tone = "warn"
-            label = "Indicator: Potential Underfitting"
-            explanation = (
-                f"Even on the training rows, the model explains {train_r2 * 100.0:.1f}% of variation in "
-                f"'{target_column}' (train R² {train_r2:.3f}, MAE {train_mae:,.2f} {unit_safe}), and held-out test R² "
-                f"is {test_r2:.3f} ({test_r2 * 100.0:.1f}%). Low scores on both seen and unseen splits can indicate "
-                "that key drivers are missing or noisy in this dataset."
-            )
+            label = "Low scores on both groups"
+            explanation = "The model may need more useful information to predict the answer."
     elif r2_drop >= 0.15 or (train_r2 >= 0.70 and mae_ratio >= 1.60 and test_mae > 1e-9) or (test_r2 < 0.45 and r2_drop >= 0.10):
         status = "overfitting"
         tone = "warn"
-        label = "Indicator: Potential Overfitting"
-        explanation = (
-            f"Training performance (MAE {train_mae:,.2f} {unit_safe}, R² {train_r2:.3f}) is noticeably stronger than "
-            f"held-out test performance (MAE {test_mae:,.2f} {unit_safe}, R² {test_r2:.3f}) — a train-to-test MAE gap "
-            f"of {mae_gap:+,.2f} {unit_safe}{mae_pct_txt} and an R² drop of {r2_drop_pts:.1f} percentage points. "
-            f"Validation R² ({val_r2:.3f}) shows how consistently this gap appears outside training, which can indicate "
-            "the baseline fit training-specific patterns tightly."
-        )
+        label = "Possible overfitting"
+        explanation = "The model may have learned patterns specific to its training rows. Look at the test results before relying on it."
     elif r2_drop >= 0.06 or (train_r2 >= 0.55 and mae_ratio >= 1.25 and test_mae > 1e-9):
         status = "mild_gap"
         tone = "info"
-        label = "Indicator: Mild Train-to-Test Gap"
-        explanation = (
-            f"Held-out test MAE is {mae_gap:+,.2f} {unit_safe}{mae_pct_txt} higher than training MAE, with R² shifting "
-            f"from {train_r2:.3f} (train) to {val_r2:.3f} (validation) and {test_r2:.3f} (test) — a "
-            f"{r2_drop_pts:.1f} percentage point R² difference. A moderate gap can indicate mild overfitting or normal "
-            "variation across unseen splits."
-        )
+        label = "Some difference on new rows"
+        explanation = "Compare the test error with the size of a mistake you could accept."
     else:
         status = "balanced"
         tone = "ok"
-        label = "Indicator: Balanced Generalization Signal"
-        explanation = (
-            f"Training, validation, and held-out test scores track closely together (train MAE {train_mae:,.2f} vs "
-            f"test MAE {test_mae:,.2f} {unit_safe}, gap {mae_gap:+,.2f} {unit_safe}{mae_pct_txt}; R² {train_r2:.3f} vs "
-            f"{test_r2:.3f}). This small gap suggests consistent generalization on the current split."
-        )
+        label = "No large drop detected"
+        explanation = "Check whether the test error is small enough for your purpose."
 
     return {
         "available": True,
@@ -2595,23 +2634,23 @@ def build_generalization_analysis_html(
 
     mae_gap_txt = f"{stats['mae_gap']:+,.2f} {safe_unit}{_fmt_pct(stats['mae_gap_pct'])}"
     rmse_gap_txt = f"{stats['rmse_gap']:+,.2f} {safe_unit}{_fmt_pct(stats['rmse_gap_pct'])}"
-    r2_gap_txt = f"{stats['r2_diff']:+.3f} ({-stats['r2_drop_pts']:+.1f} pp)"
+    r2_gap_txt = f"{stats['r2_diff']:+.3f} ({-stats['r2_drop_pts']:+.1f} percentage points)"
 
     gap_cards = [
         (
-            "Train → Test MAE Gap",
+            "Training → Test MAE Gap",
             f"{stats['mae_gap']:+,.2f} {safe_unit}",
-            f"Test vs. train change{_fmt_pct(stats['mae_gap_pct']) or ''}; positive means higher error on unseen test rows.",
+            f"A positive change means larger mistakes on new rows{_fmt_pct(stats['mae_gap_pct'])}.",
         ),
         (
-            "Train → Test RMSE Gap",
+            "Training → Test RMSE Gap",
             f"{stats['rmse_gap']:+,.2f} {safe_unit}",
-            f"Root squared error change{_fmt_pct(stats['rmse_gap_pct']) or ''}; highlights whether large misses grew on test rows.",
+            f"A positive change means large misses weigh more on new rows{_fmt_pct(stats['rmse_gap_pct'])}.",
         ),
         (
-            "Train → Test R² Difference",
+            "Training → Test R² Difference",
             f"{stats['r2_diff']:+.3f}",
-            f"{stats['r2_drop_pts']:+.1f} percentage points drop from training ({tr['r2'] * 100:.1f}%) to test ({te['r2'] * 100:.1f}%).",
+            f"R² went from {tr['r2']:.3f} in training to {te['r2']:.3f} on test rows. Higher is better.",
         ),
     ]
     gap_cards_html = "".join(
@@ -2628,27 +2667,25 @@ def build_generalization_analysis_html(
     return (
         '<div class="mr-gen-wrap">'
         '<div class="mr-bm-group-head">'
-        '<span class="mr-bm-group-title">Model Generalization Analysis (Train vs. Validation vs. Held-Out Test)</span>'
+        '<span class="mr-bm-group-title">How well does the model handle new rows?</span>'
         '<span class="mr-bm-group-meta">Computed from saved split metrics</span>'
         "</div>"
         '<div class="mr-gen-table-wrap">'
         '<table class="mr-gen-table">'
         "<thead><tr>"
-        "<th>Metric</th><th>Training</th><th>Validation</th><th>Held-Out Test</th><th>Train → Test Gap</th>"
+        "<th>Metric</th><th>Training</th><th>Validation</th><th>Held-Out Test</th><th>Training → Test Gap</th>"
         "</tr></thead>"
         "<tbody>"
         f"<tr><td>MAE · Avg Error ({safe_unit})</td><td>{tr['mae']:,.2f}</td><td>{va['mae']:,.2f}</td><td>{te['mae']:,.2f}</td><td>{mae_gap_txt}</td></tr>"
-        f"<tr><td>RMSE · Big-Miss Penalty ({safe_unit})</td><td>{tr['rmse']:,.2f}</td><td>{va['rmse']:,.2f}</td><td>{te['rmse']:,.2f}</td><td>{rmse_gap_txt}</td></tr>"
-        f"<tr><td>R² (Explained Variation)</td><td>{tr['r2']:.3f} ({tr['r2'] * 100:.1f}% explained variation)</td>"
-        f"<td>{va['r2']:.3f} ({va['r2'] * 100:.1f}% explained variation)</td>"
-        f"<td>{te['r2']:.3f} ({te['r2'] * 100:.1f}% explained variation)</td>"
+        f"<tr><td>RMSE · Large mistakes count more ({safe_unit})</td><td>{tr['rmse']:,.2f}</td><td>{va['rmse']:,.2f}</td><td>{te['rmse']:,.2f}</td><td>{rmse_gap_txt}</td></tr>"
+        f"<tr><td>R² (higher is better)</td><td>{tr['r2']:.3f}</td><td>{va['r2']:.3f}</td><td>{te['r2']:.3f}</td>"
         f"<td>{r2_gap_txt}</td></tr>"
         "</tbody></table></div>"
         f'<div class="mr-gen-gaps">{gap_cards_html}</div>'
         f'<div class="mr-gen-indicator {tone_cls}">'
         f'<div class="mr-gen-pill">{html.escape(stats["label"])}</div>'
         f'<p class="mr-bm-desc">{html.escape(stats["explanation"])}</p>'
-        '<p class="mr-gen-note">These gaps are automated indicators to help spot potential overfitting or underfitting—not a definitive diagnosis. Dataset size, random split differences, or time-based shifts can also affect metric gaps.</p>'
+        '<p class="mr-gen-note">These are clues. The number of rows and changes over time can also affect the scores.</p>'
         "</div>"
         "</div>"
     )
@@ -2802,19 +2839,10 @@ def build_generalization_chart_note_html(
         return ""
     safe_unit = html.escape(str(target_unit or "units").strip() or "units")
     tr, te = stats["train"], stats["test"]
-    reason_map = {
-        "overfitting": "training scores are much tighter than held-out test scores (possible overfitting)",
-        "underfitting": "scores stay limited across seen and unseen rows (possible underfitting)",
-        "underfit_and_gap": "scores stay low on training rows and drop further on test rows",
-        "mild_gap": "test error edges up modestly on unseen rows",
-        "balanced": "errors stay closely aligned across training, validation, and test rows",
-    }
-    reason = reason_map.get(stats["status"], "errors compare seen vs unseen data splits")
     return (
         '<div class="mr-chart-note">'
-        f"<strong>MAE, RMSE &amp; R² Chart:</strong> Held-Out Test MAE is <strong>{te['mae']:,.2f} {safe_unit}</strong> "
-        f"and RMSE is <strong>{te['rmse']:,.2f} {safe_unit}</strong> ({te['r2'] * 100:.1f}% R²) vs Training MAE "
-        f"{tr['mae']:,.2f} and RMSE {tr['rmse']:,.2f} {safe_unit}, because {reason}."
+        f"Average error was <strong>{display_number(tr['mae'])}</strong> while learning and "
+        f"<strong>{display_number(te['mae'])} {safe_unit}</strong> on new rows. Look for lower MAE and RMSE and higher R²."
         "</div>"
     )
 
@@ -2854,24 +2882,12 @@ def build_residual_analysis_note_html(
             "</div>"
         )
 
-    u = stats["max_underprediction"]
-    o = stats["max_overprediction"]
-    u_txt = f"max #{u['obs_num']} {u['residual']:+,.2f} {safe_unit}" if u else "none positive"
-    o_txt = f"max #{o['obs_num']} {o['residual']:+,.2f} {safe_unit}" if o else "none negative"
-
-    if stats["spread_pattern"] == "widening":
-        because_txt = "error spread widens at higher predictions"
-    elif stats["spread_pattern"] == "narrowing":
-        because_txt = "error spread is wider at lower predictions"
-    else:
-        because_txt = "errors stay fairly evenly scattered around zero"
-
     return (
         '<div class="mr-residual-note">'
-        f"<strong>Residual Error Graph (Actual − Predicted for <code>{safe_target}</code>):</strong> "
-        f"Shows <strong>{stats['under_count']}</strong> positive dots above zero (underprediction, {u_txt}) vs "
-        f"<strong>{stats['over_count']}</strong> negative below zero (overprediction, {o_txt}), "
-        f"mean <strong>{stats['mean_residual']:+,.2f} {safe_unit}</strong>, because {because_txt}."
+        f"Each dot shows the actual {safe_target} minus the prediction. Closer to zero is better. "
+        f"<strong>{stats['under_count']}</strong> predictions were too low (above zero) and "
+        f"<strong>{stats['over_count']}</strong> were too high (below zero). "
+        f"The average difference was {display_number(stats['mean_residual'], signed=True)} {safe_unit}."
         "</div>"
     )
 
@@ -3025,7 +3041,7 @@ def build_baseline_chart_note_html(
                     '<div class="mr-chart-note">'
                     f"<strong>Feature Importance Graph (<code>{safe_target}</code>):</strong> Top drivers are {top_parts} "
                     f"(<strong>{stats['top_3_total_pct']:.1f}%</strong> total reliance across {stats['total_features']} features), "
-                    "because the model splits on them most often (does not establish causation)."
+                    "based on the model’s importance scores. A long bar shows influence, not cause."
                     "</div>"
                 )
         return (
@@ -3044,15 +3060,15 @@ def build_baseline_chart_note_html(
                 if abs(stats["mean_bias"]) < 0.05 * mae_ref:
                     bias_note = "near-balanced guesses"
                 elif stats["mean_bias"] > 0:
-                    bias_note = f"slight overprediction ({stats['mean_bias']:+,.2f} {safe_unit})"
+                    bias_note = f"average overestimate ({stats['mean_bias']:+,.2f} {safe_unit})"
                 else:
-                    bias_note = f"slight underprediction ({stats['mean_bias']:+,.2f} {safe_unit})"
+                    bias_note = f"average underestimate ({stats['mean_bias']:+,.2f} {safe_unit})"
                 return (
                     '<div class="mr-chart-note">'
                     f"<strong>Predicted vs Actual Graph ({stats['n_obs']:,} test rows):</strong> Median error for <code>{safe_target}</code> "
                     f"is <strong>{stats['median_abs_err']:,.2f} {safe_unit}</strong> ({stats['within_10_pct']:.1f}% within 10%, "
                     f"{bias_note}; worst miss #{worst['obs_num']} by {worst['abs_error']:,.2f} {safe_unit}), "
-                    "because dots closer to the diagonal line are more accurate."
+                    "so check the dots farthest from the line first."
                     "</div>"
                 )
         return (
@@ -3125,13 +3141,15 @@ def _apply_chart_theme(fig: go.Figure, theme: str, height: int = 380) -> go.Figu
         template=t["plotly_template"],
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor=t["surface"],
-        font=dict(color=t["text"], family="Inter, Segoe UI, sans-serif", size=12),
+        font=dict(color=t["text"], family="Inter, Segoe UI, sans-serif", size=13),
         title=dict(x=0.0, xanchor="left", y=0.97, yanchor="top", font=dict(size=14)),
         height=height,
         hoverlabel=dict(bgcolor=t["surface_alt"], font_color=t["text"], bordercolor=t["border_strong"]),
     )
-    fig.update_xaxes(gridcolor=t["grid"], zerolinecolor=t["grid"], automargin=True)
-    fig.update_yaxes(gridcolor=t["grid"], zerolinecolor=t["grid"], automargin=True)
+    axis_style = dict(gridcolor=t["grid"], zerolinecolor=t["grid"], automargin=True,
+                      exponentformat="none", separatethousands=True, hoverformat=",.8~f")
+    fig.update_xaxes(**axis_style)
+    fig.update_yaxes(**axis_style)
     return fig
 
 
@@ -3162,7 +3180,7 @@ def plot_split_timeline(split_metadata: dict[str, Any], theme: str = "light") ->
             )
         )
     fig.update_layout(
-        title="Dataset Split Partition & Temporal Isolation",
+        title="How rows are grouped",
         barmode="stack",
         xaxis_title="Row Count",
         yaxis_title="",
@@ -3263,7 +3281,7 @@ def plot_predicted_vs_actual(
     fig.update_layout(
         title=f"{split_label}: Predicted vs Actual",
         xaxis_title=f"Actual Target ({target_unit})",
-        yaxis_title=f"Frozen RF Prediction ({target_unit})",
+        yaxis_title=f"Prediction ({target_unit})",
         margin=dict(l=58, r=24, t=54, b=78),
         legend=dict(orientation="h", yanchor="top", y=-0.22, xanchor="center", x=0.5),
     )
@@ -3302,18 +3320,10 @@ def plot_generalization_comparison(
         r2_pcts.append(r2_v * 100.0)
         r2_colors.append(color)
 
-    def _compact_err(val: float) -> str:
-        abs_v = abs(val)
-        if abs_v >= 1_000_000:
-            return f"{val / 1_000_000.0:.2f}M"
-        if abs_v >= 10_000:
-            return f"{val / 1_000.0:.1f}k"
-        return f"{val:,.2f}"
-
     fig = make_subplots(
         rows=1,
         cols=2,
-        subplot_titles=("MAE & RMSE Error", "R² Explained Variation"),
+        subplot_titles=("Errors (lower is better)", "R² (higher is better)"),
         horizontal_spacing=0.22,
     )
     fig.add_trace(
@@ -3322,7 +3332,7 @@ def plot_generalization_comparison(
             y=maes,
             name="MAE",
             marker_color=t["accent"],
-            text=[_compact_err(v) for v in maes],
+            text=[display_number(v) for v in maes],
             textposition="outside",
             cliponaxis=False,
             hovertemplate=f"<b>%{{x}}</b><br>MAE: %{{y:,.2f}} {safe_unit}<extra></extra>",
@@ -3336,7 +3346,7 @@ def plot_generalization_comparison(
             y=rmses,
             name="RMSE",
             marker_color=t["info"],
-            text=[_compact_err(v) for v in rmses],
+            text=[display_number(v) for v in rmses],
             textposition="outside",
             cliponaxis=False,
             hovertemplate=f"<b>%{{x}}</b><br>RMSE: %{{y:,.2f}} {safe_unit}<extra></extra>",
@@ -3366,7 +3376,7 @@ def plot_generalization_comparison(
     r2_hi = max(118.0, max(r2_pcts, default=100.0) + 18.0)
 
     fig.update_layout(
-        title="Model Generalization Across Splits",
+        title="Scores by group",
         barmode="group",
         margin=dict(l=58, r=24, t=78, b=76),
         legend=dict(orientation="h", yanchor="top", y=-0.22, xanchor="center", x=0.5),
@@ -3523,13 +3533,14 @@ def plot_diagnosis_severity(findings: list[dict[str, Any]], theme: str = "light"
             y=[f["feature"] for f in ordered],
             orientation="h",
             marker_color=colors,
-            text=[f"{f['suspected_cause']} ({f['severity_score']:.2f})" for f in ordered],
+            text=[f"{f['severity_score']:,.2f}" for f in ordered],
+            hovertext=[html.escape(cause(f)) for f in ordered],
             textposition="outside",
         )
     )
     fig.update_layout(
-        title="Feature Anomaly & Shift Severity Score (Truth-Blind Diagnosis)",
-        xaxis_title="Severity Score (0 = clean, 1 = critical)",
+        title="Which columns look unusual?",
+        xaxis_title="Severity (higher means more unusual)",
         xaxis=dict(range=[0, 1.38]),
         yaxis_title="",
         margin=dict(l=20, r=45, t=48, b=36),
@@ -3539,23 +3550,23 @@ def plot_diagnosis_severity(findings: list[dict[str, Any]], theme: str = "light"
 
 def plot_anomaly_gauge(
     anomaly_rate: float,
-    baseline_rate: float,
+    baseline_rate: float | None,
     theme: str = "light",
 ) -> go.Figure:
     t = get_theme_tokens(theme)
     fig = go.Figure(
         go.Bar(
-            x=["Clean Training Baseline", "Incoming Batch"],
-            y=[baseline_rate * 100.0, anomaly_rate * 100.0],
-            marker_color=[t["neutral_series"], t["danger"] if anomaly_rate > baseline_rate * 2.5 else t["accent"]],
-            text=[f"{baseline_rate:.1%}", f"{anomaly_rate:.1%}"],
+            x=["Training", "Test copy"],
+            y=[baseline_rate * 100.0 if baseline_rate is not None else None, anomaly_rate * 100.0],
+            marker_color=[t["neutral_series"], t["danger"] if baseline_rate is not None and anomaly_rate > baseline_rate * 2.5 else t["accent"]],
+            text=[f"{baseline_rate:.1%}" if baseline_rate is not None else "", f"{anomaly_rate:.1%}"],
             textposition="outside",
         )
     )
     fig.update_layout(
-        title="Isolation Forest Row Anomaly Rate (%)",
+        title="Unusual rows (%)",
         yaxis_title="Flagged Rows (%)",
-        yaxis=dict(range=[0, max(12.0, anomaly_rate * 125.0)]),
+        yaxis=dict(range=[0, max(12.0, anomaly_rate * 125.0, (baseline_rate or 0) * 125.0)]),
         margin=dict(l=20, r=20, t=48, b=30),
     )
     return _apply_chart_theme(fig, theme, height=280)
@@ -3584,12 +3595,12 @@ def plot_distribution_comparison(
     corr_vals = pd.to_numeric(corrupted_series, errors="coerce").dropna()
 
     fig.add_trace(
-        go.Box(x=clean_vals, name="Clean", marker_color=t["neutral_series"], boxmean=True, showlegend=False),
+        go.Box(x=clean_vals, name="Original", marker_color=t["neutral_series"], boxmean=True, showlegend=False),
         row=1,
         col=1,
     )
     fig.add_trace(
-        go.Box(x=corr_vals, name="Corrupted", marker_color=t["danger"], boxmean=True, showlegend=False),
+        go.Box(x=corr_vals, name="Test copy", marker_color=t["danger"], boxmean=True, showlegend=False),
         row=1,
         col=1,
     )
@@ -3602,12 +3613,12 @@ def plot_distribution_comparison(
         )
 
     fig.add_trace(
-        go.Histogram(x=clean_vals, name="Clean", marker_color=t["neutral_series"], opacity=0.55, nbinsx=35),
+        go.Histogram(x=clean_vals, name="Original", marker_color=t["neutral_series"], opacity=0.55, nbinsx=35),
         row=2,
         col=1,
     )
     fig.add_trace(
-        go.Histogram(x=corr_vals, name="Corrupted", marker_color=t["danger"], opacity=0.55, nbinsx=35),
+        go.Histogram(x=corr_vals, name="Test copy", marker_color=t["danger"], opacity=0.55, nbinsx=35),
         row=2,
         col=1,
     )
@@ -3621,7 +3632,7 @@ def plot_distribution_comparison(
 
     unit_suffix = f" ({unit})" if unit else ""
     fig.update_layout(
-        title=f"Feature Distribution Shift: {feature_name}{unit_suffix}",
+        title="Before and after",
         barmode="overlay",
         margin=dict(l=20, r=20, t=52, b=36),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
@@ -3652,9 +3663,9 @@ def plot_prediction_shift_scatter(
             x=c_arr,
             y=k_arr,
             mode="markers",
-            name="Corrupted Predictions",
+            name="Test copy predictions",
             marker=dict(color=t["danger"], size=7, opacity=0.65),
-            hovertemplate="Clean Pred: %{x:,.1f}<br>Corrupted Pred: %{y:,.1f}<extra></extra>",
+            hovertemplate="Original prediction: %{x:,.2f}<br>Test copy prediction: %{y:,.2f}<extra></extra>",
         )
     )
     if repaired_preds is not None:
@@ -3668,7 +3679,7 @@ def plot_prediction_shift_scatter(
                 mode="markers",
                 name=repaired_label,
                 marker=dict(color=t["accent"], size=7, opacity=0.72),
-                hovertemplate="Clean Pred: %{x:,.1f}<br>Repaired Pred: %{y:,.1f}<extra></extra>",
+                hovertemplate="Original prediction: %{x:,.2f}<br>Repaired Pred: %{y:,.2f}<extra></extra>",
             )
         )
     fig.add_trace(
@@ -3681,8 +3692,8 @@ def plot_prediction_shift_scatter(
         )
     )
     fig.update_layout(
-        title="Model Prediction Drift vs Clean Reference",
-        xaxis_title=f"Clean Prediction ({target_unit})",
+        title="How predictions changed",
+        xaxis_title=f"Original prediction ({target_unit})",
         yaxis_title=f"Incident / Repaired Prediction ({target_unit})",
         margin=dict(l=20, r=20, t=50, b=36),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
@@ -3700,16 +3711,16 @@ def plot_metric_comparison(
     clean_m = evaluation_dict.get("clean_metrics") or {}
     corr_m = evaluation_dict.get("corrupted_metrics") or {}
 
-    labels = ["Clean Baseline", "Corrupted Batch"]
+    labels = ["Original", "Test copy"]
     maes = [clean_m.get("mae"), corr_m.get("mae")]
     rmses = [clean_m.get("rmse"), corr_m.get("rmse")]
     colors_mae = [t["neutral_series"], t["danger"]]
 
     for cand in evaluation_dict.get("candidate_evaluations", []):
         m = cand.get("metrics") or {}
-        if m.get("mae") is None or cand["candidate_id"] == "no_repair_needed":
+        if m.get("mae") is None or cand.get("applied") is False:
             continue
-        labels.append(cand["candidate_id"])
+        labels.append(plain(cand["candidate_id"]))
         maes.append(m.get("mae"))
         rmses.append(m.get("rmse"))
         if cand.get("recommended"):
@@ -3726,7 +3737,7 @@ def plot_metric_comparison(
             x=labels,
             y=maes,
             marker_color=colors_mae,
-            text=[f"{v:.2f}" if v is not None else "N/A" for v in maes],
+            text=[display_number(v) if v is not None else "N/A" for v in maes],
             textposition="outside",
         )
     )
@@ -3737,12 +3748,12 @@ def plot_metric_comparison(
             y=rmses,
             marker_color=t["muted_series"],
             opacity=0.65,
-            text=[f"{v:.2f}" if v is not None else "N/A" for v in rmses],
+            text=[display_number(v) if v is not None else "N/A" for v in rmses],
             textposition="outside",
         )
     )
     fig.update_layout(
-        title="Prediction Error Across Isolated Candidates (Frozen Model)",
+        title="Errors for each option",
         barmode="group",
         yaxis_title=f"Error ({target_unit}) — lower is better",
         margin=dict(l=20, r=20, t=55, b=42),
@@ -3759,20 +3770,20 @@ def plot_recovery_waterfall(
     target_unit: str = "INR/quintal",
     theme: str = "light",
 ) -> go.Figure:
-    """Waterfall breakdown: Clean Baseline -> Corruption Penalty -> Repair Change -> Final MAE."""
+    """Waterfall breakdown: Original -> Corruption Penalty -> Repair Change -> Final MAE."""
     t = get_theme_tokens(theme)
     corr_delta = corrupted_mae - clean_mae
     if repaired_mae is not None:
         rep_delta = repaired_mae - corrupted_mae
-        x_labels = ["Clean Baseline", "Corruption Impact", f"Repair ({candidate_name})", "Final Outcome"]
+        x_labels = ["Original", "Change from test", "Repair change", "Final Outcome"]
         measures = ["absolute", "relative", "relative", "total"]
         values = [clean_mae, corr_delta, rep_delta, 0.0]
-        texts = [f"{clean_mae:.2f}", f"{corr_delta:+.2f}", f"{rep_delta:+.2f}", f"{repaired_mae:.2f}"]
+        texts = [f"{clean_mae:,.2f}", f"{corr_delta:+,.2f}", f"{rep_delta:+,.2f}", f"{repaired_mae:,.2f}"]
     else:
-        x_labels = ["Clean Baseline", "Corruption Impact", "Corrupted Total"]
+        x_labels = ["Original", "Change from test", "Test copy total"]
         measures = ["absolute", "relative", "total"]
         values = [clean_mae, corr_delta, 0.0]
-        texts = [f"{clean_mae:.2f}", f"{corr_delta:+.2f}", f"{corrupted_mae:.2f}"]
+        texts = [f"{clean_mae:,.2f}", f"{corr_delta:+,.2f}", f"{corrupted_mae:,.2f}"]
 
     fig = go.Figure(
         go.Waterfall(
@@ -3789,7 +3800,7 @@ def plot_recovery_waterfall(
         )
     )
     fig.update_layout(
-        title=f"MAE Waterfall Breakdown ({target_unit})",
+        title=f"Change in average error ({target_unit})",
         yaxis_title=f"MAE ({target_unit})",
         margin=dict(l=20, r=20, t=50, b=36),
         showlegend=False,
@@ -3804,11 +3815,12 @@ def plot_history_trends(runs: list[dict[str, Any]], theme: str = "light") -> go.
     labelled = [r for r in ordered if r["summary"].get("clean_mae") is not None]
     if not labelled:
         fig = go.Figure()
-        fig.update_layout(title="Saved Experiment MAE Comparison (No labelled runs yet)")
+        fig.update_layout(title="No error scores available")
         return _apply_chart_theme(fig, theme, height=280)
 
     x_labels = [
-        f"{r['run_id'][-6:]} ({r['summary']['scenario']})" for r in labelled
+        f"{len(ordered) - i}. {plain(r['summary']['scenario'])}" for i, r in enumerate(ordered)
+        if r["summary"].get("clean_mae") is not None
     ]
     clean_y = [r["summary"]["clean_mae"] for r in labelled]
     corr_y = [r["summary"]["corrupted_mae"] for r in labelled]
@@ -3816,16 +3828,16 @@ def plot_history_trends(runs: list[dict[str, Any]], theme: str = "light") -> go.
 
     fig = go.Figure()
     fig.add_trace(
-        go.Scatter(x=x_labels, y=clean_y, mode="lines+markers", name="Clean MAE", line=dict(color=t["neutral_series"], dash="dash"))
+        go.Scatter(x=x_labels, y=clean_y, mode="lines+markers", name="Original MAE", line=dict(color=t["neutral_series"], dash="dash"))
     )
     fig.add_trace(
-        go.Scatter(x=x_labels, y=corr_y, mode="lines+markers", name="Corrupted MAE", line=dict(color=t["danger"], width=2.5))
+        go.Scatter(x=x_labels, y=corr_y, mode="lines+markers", name="Test copy MAE", line=dict(color=t["danger"], width=2.5))
     )
     fig.add_trace(
-        go.Scatter(x=x_labels, y=rep_y, mode="lines+markers", name="Recommended Repaired MAE", line=dict(color=t["accent"], width=2.5))
+        go.Scatter(x=x_labels, y=rep_y, mode="lines+markers", name="Suggested fix MAE", line=dict(color=t["accent"], width=2.5))
     )
     fig.update_layout(
-        title="MAE Impact & Recovery Across Saved Experiments",
+        title="Average error by experiment",
         xaxis_title="Saved Run (chronological order)",
         yaxis_title="MAE (lower is better)",
         margin=dict(l=20, r=20, t=50, b=42),
@@ -3876,6 +3888,19 @@ def friendly_batch_label(evaluation_split: str | None, batch_label: str | None =
     return split_map.get(raw, raw or "Unknown Evaluation Batch")
 
 
+def display_batch_label(evaluation_split: str | None, batch_label: str | None = None) -> str:
+
+    split_map = {
+        "test": "Test rows with answers",
+        "validation": "Validation rows with answers",
+        "unlabelled_test_features": "Test rows without answers",
+        "uploaded_labelled": "Separate CSV with answers",
+        "uploaded_unlabelled": "Separate CSV without answers",
+    }
+    raw = str(evaluation_split or "").strip()
+    return split_map.get(raw, str(batch_label or (plain(raw) if raw else "Unknown group")))
+
+
 def build_workflow_readiness_strip_html(
     steps: list[dict[str, str]],
     active_run_id: str | None = None,
@@ -3901,14 +3926,14 @@ def build_workflow_readiness_strip_html(
         )
 
     scope_tag = (
-        f'<span class="mr-mono-chip">Active Experiment: {html.escape(active_run_id)}</span>'
+        f'<span class="mr-mono-chip">Saved experiment</span>'
         if active_run_id
         else '<span class="mr-mono-chip">No Saved Experiment Yet</span>'
     )
     return (
         '<div class="mr-wf-overview">'
         '<div class="mr-wf-overview-head">'
-        '<span class="mr-wf-overview-title">Sequential Workflow Progress (Steps 01–06)</span>'
+        '<span class="mr-wf-overview-title">Your six steps</span>'
         f"{scope_tag}"
         "</div>"
         f'<div class="mr-wf-pills">{"".join(pills_html)}</div>'
@@ -3983,10 +4008,10 @@ def build_stage_narrative_html(
 ) -> str:
     """Render the 4-part explanation for a workflow stage (user action, processing, result, significance)."""
     items = [
-        ("What You Did", user_did),
-        ("What ModelReplay Processed", system_processed),
-        ("Actual Result", actual_result),
-        ("Why It Matters", significance),
+        ("Your choice", user_did),
+        ("What happened", system_processed),
+        ("Result", actual_result),
+        ("Next step", significance),
     ]
     cards = "".join(
         f'<div class="mr-narr-card">'
@@ -4043,19 +4068,19 @@ def build_dataset_types_summary_html(clean_df: pd.DataFrame, schema: Any) -> str
 
     cards = [
         (
-            "Numeric Features",
+            "Number columns",
             f"{len(num_cols)} columns",
             _fmt_cols(num_cols),
             "",
         ),
         (
-            "Categorical Features",
+            "Category columns",
             f"{len(cat_cols)} columns",
             _fmt_cols(cat_cols),
             "is-info",
         ),
         (
-            "Target & Date Role",
+            "Prediction and date columns",
             f"Target: {html.escape(target_col)}",
             f"Date: <code>{html.escape(str(date_col)) if date_col else 'None'}</code> · Excluded/ID: {_fmt_cols(excluded)}",
             "",
@@ -4117,7 +4142,7 @@ def build_model_details_cards_html(art: Any) -> str:
         (
             "Model Input Features",
             f"{len(schema.model_input_columns)} columns",
-            f"{n_num} numeric · {n_cat} categorical{' · 1 calendar date' if has_date else ''} · Target: <code>{html.escape(str(schema.target_column))}</code>",
+            f"{n_num} numeric · {n_cat} categorical{' · 1 calendar date' if has_date else ''} · Predict <code>{html.escape(str(schema.target_column))}</code>",
             "",
         ),
     ]
@@ -4149,19 +4174,20 @@ def build_incident_details_cards_html(
     eval_dict = run_record.get("evaluation") or {}
     cs = run_record.get("summary") or {}
 
-    resolved_batch = friendly_batch_label(run_record.get("evaluation_split"), batch_label)
+    resolved_batch = display_batch_label(run_record.get("evaluation_split"), batch_label)
     scenario_label = _friendly_scenario_label(cs.get("scenario") or inc_cfg.get("scenario"))
-    target_feat = cs.get("target_feature") or inc_cfg.get("target_feature") or "None (Clean Control)"
+    target_feat = cs.get("target_feature") or inc_cfg.get("target_feature") or "None (unchanged copy)"
     severity_txt = str(cs.get("severity_label") or inc_cfg.get("severity_label") or "None").strip() or "None"
-    inc_seed = int(run_record.get("seed", 42))
+
 
     params = inc_cfg.get("parameters") or {}
-    mut_cnt = n_mutated if n_mutated is not None else int(params.get("n_affected", 0) or 0)
+    mut_cnt = n_mutated if n_mutated is not None else params.get("n_affected")
     tot_cnt = n_total if n_total is not None else int(eval_dict.get("n_rows", 0) or 0)
     if str(cs.get("scenario") or inc_cfg.get("scenario")) == "clean":
         mut_cnt = 0
-    mut_pct = (100.0 * mut_cnt / tot_cnt) if tot_cnt > 0 else 0.0
-    mut_txt = f"{mut_cnt:,} / {tot_cnt:,} ({mut_pct:.1f}%)" if tot_cnt > 0 else f"{mut_cnt:,} rows"
+    mut_txt = "Count unavailable" if mut_cnt is None else f"{mut_cnt:,} rows"
+    if tot_cnt and mut_cnt is not None:
+        mut_txt = f"{mut_cnt:,} / {tot_cnt:,} ({mut_cnt / tot_cnt:.1%})"
 
     safe_unit = html.escape(str(target_unit or "units").strip() or "units")
     clean_m = eval_dict.get("clean_metrics") or {}
@@ -4173,34 +4199,34 @@ def build_incident_details_cards_html(
         k_mae = float(corr_m["mae"])
         delta = k_mae - c_mae
         mae_val_txt = f"{c_mae:,.2f} → {k_mae:,.2f} {safe_unit}"
-        mae_desc = f"Clean MAE: <strong>{c_mae:,.2f}</strong> · Corrupted MAE: <strong>{k_mae:,.2f}</strong> (Delta: <strong>{delta:+,.2f}</strong>)"
+        mae_desc = f"Before: <strong>{c_mae:,.2f}</strong> · After: <strong>{k_mae:,.2f}</strong> (Change: <strong>{delta:+,.2f}</strong>)"
         mae_cls = "is-err" if delta > 1e-6 else ""
     else:
-        mae_val_txt = "Unlabelled Batch"
-        mae_desc = "Ground-truth target labels were not supplied for this evaluation batch, so Clean/Corrupted MAE are N/A."
+        mae_val_txt = "No score available"
+        mae_desc = "The actual answers or error scores are missing."
         mae_cls = "is-info"
 
     cards = [
         (
-            "Selected Evaluation Batch",
+            "Rows used",
             html.escape(resolved_batch),
-            f"Split key: <code>{html.escape(str(run_record.get('evaluation_split') or 'test'))}</code> · Rows: <strong>{tot_cnt:,}</strong>",
+            f"Rows used for this check — <strong>{tot_cnt:,}</strong>",
             "is-info",
         ),
         (
-            "Failure Scenario & Target Feature",
+            "Test problem",
             html.escape(scenario_label),
-            f"Affected feature: <code>{html.escape(str(target_feat))}</code>",
+            f"Column: <code>{html.escape(str(target_feat))}</code>",
             "is-warn" if str(cs.get("scenario")) != "clean" else "",
         ),
         (
-            "Severity, Seed & Mutated Rows",
+            "Affected rows",
             html.escape(mut_txt),
-            f"Severity: <strong>{html.escape(severity_txt)}</strong> · Incident seed: <strong>{inc_seed}</strong>",
-            "is-warn" if mut_cnt > 0 else "",
+            f"Test setting — {html.escape(severity_txt)}",
+            "is-warn" if mut_cnt and mut_cnt > 0 else "",
         ),
         (
-            "Clean vs Corrupted MAE",
+            "Average error before and after",
             mae_val_txt,
             mae_desc,
             mae_cls,
@@ -4224,77 +4250,20 @@ def build_incident_impact_html(
     mean_pred_drift: float | None = None,
 ) -> str:
     """Explain the actual observed impact of the simulated incident."""
-    inc_cfg = run_record.get("incident_config") or {}
-    eval_dict = run_record.get("evaluation") or {}
-    cs = run_record.get("summary") or {}
-    scenario = str(cs.get("scenario") or inc_cfg.get("scenario") or "unknown")
-    target_feat = str(cs.get("target_feature") or inc_cfg.get("target_feature") or "")
-    safe_unit = html.escape(str(target_unit or "units").strip() or "units")
-    desc = str(inc_cfg.get("description") or "").strip()
-
-    clean_m = eval_dict.get("clean_metrics") or {}
-    corr_m = eval_dict.get("corrupted_metrics") or {}
-    has_labels = bool(eval_dict.get("has_labels", cs.get("has_labels", False)))
-
-    parts: list[str] = []
-    tone = "is-info"
-    if desc:
-        parts.append(html.escape(desc))
-
-    if scenario == "clean":
-        tone = ""
-        parts.append(
-            "Because this was a Clean Control check with zero injected faults, the frozen baseline model produced identical predictions with zero error degradation."
-        )
-    elif has_labels and clean_m.get("mae") is not None and corr_m.get("mae") is not None:
-        c_mae = float(clean_m["mae"])
-        k_mae = float(corr_m["mae"])
-        delta = k_mae - c_mae
-        pct_change = (delta / c_mae * 100.0) if c_mae > 1e-9 else 0.0
-        c_rmse = clean_m.get("rmse")
-        k_rmse = corr_m.get("rmse")
-        rmse_seg = (
-            f" RMSE shifted from <strong>{float(c_rmse):,.2f}</strong> to <strong>{float(k_rmse):,.2f} {safe_unit}</strong>."
-            if c_rmse is not None and k_rmse is not None
-            else ""
-        )
-        if delta > 1e-6:
-            tone = "is-err"
-            parts.append(
-                f"Corrupting <code>{html.escape(target_feat)}</code> increased frozen-model MAE from "
-                f"<strong>{c_mae:,.2f}</strong> to <strong>{k_mae:,.2f} {safe_unit}</strong> "
-                f"(<strong>{delta:+,.2f} {safe_unit}</strong>, or <strong>{pct_change:+.1f}%</strong>).{rmse_seg}"
-            )
-        elif abs(delta) <= 1e-6:
-            tone = "is-warn"
-            parts.append(
-                f"MAE stayed at <strong>{k_mae:,.2f} {safe_unit}</strong> ({delta:+,.2f}) because the frozen preprocessing pipeline "
-                f"already handles this fault pattern internally (for example, default global median imputation on missing values).{rmse_seg}"
-            )
-        else:
-            tone = "is-info"
-            parts.append(
-                f"Corrupted MAE measured <strong>{k_mae:,.2f} {safe_unit}</strong> vs clean <strong>{c_mae:,.2f} {safe_unit}</strong> "
-                f"({delta:+,.2f} {safe_unit}), indicating small-sample variance rather than error inflation.{rmse_seg}"
-            )
+    ev = run_record.get("evaluation") or {}
+    before = (ev.get("clean_metrics") or {}).get("mae")
+    after = (ev.get("corrupted_metrics") or {}).get("mae")
+    unit = html.escape(target_unit)
+    if before is None or after is None:
+        message = "Without actual answers, we can compare predictions but cannot tell which were closer."
+    elif before == after:
+        message = f"Average error stayed at <strong>{display_number(before)} {unit}</strong>. "
     else:
-        tone = "is-info"
-        parts.append(
-            "Target labels were unavailable for this batch, so ground-truth MAE degradation could not be computed; "
-            "impact is tracked via feature distribution shift and model prediction drift relative to clean inputs."
-        )
-
-    if mean_pred_drift is not None and scenario != "clean":
-        parts.append(
-            f"Average frozen-model prediction shifted by <strong>{mean_pred_drift:+,.2f} {safe_unit}</strong> relative to the clean reference."
-        )
-
-    return (
-        f'<div class="mr-explain-panel {tone}">'
-        '<div class="mr-explain-title">Actual Incident Impact Analysis</div>'
-        f'<p class="mr-explain-body">{" ".join(parts)}</p>'
-        "</div>"
-    )
+        direction = "increased" if after > before else "decreased"
+        message = f"Average error <strong>{direction} by {display_number(abs(after - before))} {unit}</strong> on this copy. Lower is better."
+    if mean_pred_drift is not None:
+        message += f" The average prediction in the saved chart changed by {display_number(mean_pred_drift, signed=True)} {unit}."
+    return f'<div class="mr-explain-panel"><p class="mr-explain-body">{message}</p></div>'
 
 
 def build_diagnosis_highlights_html(diag_dict: dict[str, Any], eval_dict: dict[str, Any]) -> str:
@@ -4302,8 +4271,7 @@ def build_diagnosis_highlights_html(diag_dict: dict[str, Any], eval_dict: dict[s
     findings = list(diag_dict.get("feature_findings") or [])
     flagged = [f for f in findings if f.get("is_flagged_error")]
     flagged_names = ", ".join(str(f.get("feature")) for f in flagged) if flagged else "None"
-    causes = sorted({str(f.get("suspected_cause")) for f in flagged if f.get("suspected_cause")})
-    causes_txt = ", ".join(causes) if causes else "Clean / Minor Drift"
+    causes_txt = ", ".join(sorted({cause(f) for f in flagged})) or "No column flagged"
     max_sev = max((float(f.get("severity_score", 0.0)) for f in findings), default=0.0)
     top_feat = max(findings, key=lambda f: float(f.get("severity_score", 0.0)))["feature"] if findings else "-"
 
@@ -4312,45 +4280,36 @@ def build_diagnosis_highlights_html(diag_dict: dict[str, Any], eval_dict: dict[s
     base_rate = row_anom.get("train_baseline_anomaly_rate")
     if anom_rate is not None:
         anom_val = f"{float(anom_rate):.1%}"
-        anom_desc = (
-            f"{int(row_anom.get('anomaly_count', 0))}/{int(row_anom.get('total_rows', 0))} rows flagged by Isolation Forest "
-            f"(clean train baseline: {float(base_rate or 0.0):.1%})."
-        )
+        anom_desc = "These rows look unusual. This alone does not prove a mistake."
+        if base_rate is not None:
+            anom_desc += f" During training, {base_rate:.1%} looked unusual."
     else:
-        anom_val = "N/A"
-        anom_desc = str(row_anom.get("note") or "Row anomaly scoring unavailable.")
-
-    det_col = (eval_dict.get("detector_scores") or {}).get("column_level") or {}
-    if det_col:
-        det_val = f"P: {det_col.get('precision_display', 'N/A')} · R: {det_col.get('recall_display', 'N/A')}"
-        det_desc = f"Column-level FPR: <strong>{html.escape(str(det_col.get('fpr_display', 'N/A')))}</strong> (truth-blind detector)."
-    else:
-        det_val = f"{len(flagged)} flagged"
-        det_desc = "Truth-blind statistical &amp; schema inspection against training reference."
+        anom_val = "Unavailable"
+        anom_desc = "No row score was recorded."
 
     cards = [
         (
-            "Detected Features",
+            "Columns to check",
             html.escape(flagged_names),
-            f"{len(flagged)} of {len(findings)} monitored features flagged.",
+            f"{len(flagged)} of {len(findings)} columns flagged.",
             "is-warn" if flagged else "",
         ),
         (
-            "Probable Causes",
+            "Possible reasons",
             html.escape(causes_txt),
-            f"Overall status: <code>{html.escape(str(diag_dict.get('overall_status') or 'unknown'))}</code>",
+            "Compare each column with the training rows below.",
             "is-warn" if flagged else "",
         ),
         (
-            "Peak Severity Score",
-            f"{max_sev:.2f} / 1.00",
-            f"Highest anomaly score on <code>{html.escape(str(top_feat))}</code>.",
+            "Highest severity",
+            f"{max_sev:,.2f} / 1.00" if findings else "Unavailable",
+            f"Highest score for <code>{html.escape(str(top_feat))}</code>." if max_sev else "No positive severity score.",
             "is-err" if max_sev >= 0.70 else ("is-warn" if max_sev >= 0.35 else ""),
         ),
         (
-            "Row Anomaly Rate & Detector Score",
+            "Unusual rows",
             anom_val,
-            f"{anom_desc} {det_val} · {det_desc}",
+            anom_desc,
             "is-info",
         ),
     ]
@@ -4377,24 +4336,63 @@ def build_manual_review_warnings_html(diag_dict: dict[str, Any]) -> str:
 
     bullets: list[str] = []
     for iss in issues:
-        bullets.append(f"<li><strong>Schema Check:</strong> {html.escape(str(iss))}</li>")
+        bullets.append(f"<li><strong>Check the required columns.</strong> {html.escape(warning_text(iss))}</li>")
     for f in review_items:
         feat = html.escape(str(f.get("feature")))
-        cause = html.escape(str(f.get("suspected_cause") or "uncertain"))
-        ev_list = "; ".join(html.escape(str(e)) for e in (f.get("evidence") or []))
         bullets.append(
-            f"<li><strong><code>{feat}</code> ({cause}):</strong> {ev_list or html.escape(str(f.get('diagnostic_note') or 'Requires human inspection.'))}</li>"
+            f"<li><strong>Check {feat}</strong> — {html.escape(cause(f))}. "
+            f"{html.escape(evidence(f))} {html.escape(review_action(f))}</li>"
         )
     if not bullets:
-        bullets.append(
-            f"<li>{html.escape(str(diag_dict.get('summary_message') or 'Manual review required before automated intervention.'))}</li>"
-        )
+        bullets.append("<li>The cause is unclear. Compare these rows with the source before trying a fix.</li>")
 
     return (
         '<div class="mr-explain-panel is-warn">'
-        '<div class="mr-explain-title">Manual-Review Warnings</div>'
+        '<div class="mr-explain-title">Please check before making changes</div>'
         f'<ul class="mr-explain-list">{"".join(bullets)}</ul>'
         "</div>"
+    )
+
+
+def build_recovery_scale_html(recovery_pct: float | None, original_mae: float | None,
+                              repaired_mae: float | None, unit: str) -> str:
+    """Scale the bar to include both the saved result and the original-error marker."""
+    if recovery_pct is None or not np.isfinite(recovery_pct) or recovery_pct < 0:
+        return ""
+    scale = max(100.0, recovery_pct)
+    marker = 100.0 / scale * 100
+    width = recovery_pct / scale * 100
+    result = f"{recovery_pct:,.1f}%"
+    note = ""
+    if recovery_pct > 100:
+        if original_mae is not None and repaired_mae is not None and repaired_mae < original_mae:
+            note = (
+                f"Average error fell from <strong>{display_number(original_mae)}</strong> before the incident "
+                f"to <strong>{display_number(repaired_mae)} {html.escape(unit)}</strong> after the fix. "
+            )
+        extra = recovery_pct - 100
+        if extra >= 0.05:
+            note += (
+                f"The fix removed all the error added by the incident, then cut the error by another "
+                f"<strong>{extra:,.1f}% of that added amount</strong>."
+            )
+        else:
+            note += "The fix removed all the extra error and brought it slightly below its original level."
+    elif recovery_pct == 100:
+        note = "The fix removed all the extra error and returned predictions to their original average error."
+    elif recovery_pct == 0:
+        note = "The fix removed none of the extra error."
+    else:
+        note = "The fix removed some of the extra error. Average error is still above its original level."
+    # Keep the reference label inside the chart even for unusually large recoveries.
+    align = "left: 0;" if marker < 50 else ""
+    return (
+        f'<div><strong>Error recovery · {result}</strong></div>'
+        f'<div class="mr-recovery-scale" style="--baseline:{marker:.8f}%" role="img" '
+        f'aria-label="Recovery {result}. The marker at 100% means the original average error.">'
+        f'<div class="mr-recovery-fill" style="width:{width:.8f}%"></div>'
+        f'<div class="mr-recovery-mark"><span style="{align}">100%</span></div></div>'
+        f'<p class="mr-explain-body">{note}</p>'
     )
 
 
@@ -4411,21 +4409,16 @@ def build_recovery_comparison_html(eval_dict: dict[str, Any], target_unit: str =
     outcome_label, pill_cls, _, _ = _friendly_outcome_tuple(eval_dict.get("recommendation_outcome"))
 
     if not has_labels or not clean_m or not corr_m:
-        rec_display = html.escape(str(rec_id or "None"))
         return (
-            '<div class="mr-explain-panel is-info">'
-            '<div class="mr-explain-title">Unlabelled Evaluation — Constraint Validation Only</div>'
-            '<p class="mr-explain-body">'
-            f'Outcome: <span class="mr-status-pill {pill_cls}">{html.escape(outcome_label)}</span> · '
-            f'Candidate: <code>{rec_display}</code>. Because ground-truth target values were absent in this batch, '
-            'MAE, RMSE, R², and Error Recovery % are marked <strong>N/A</strong> (recovery percentage measures error restoration and cannot be scored without labels).'
+            '<div class="mr-explain-panel is-info"><p class="mr-explain-body">'
+            "Only the data checks were possible. Include actual answers to measure error and recovery."
             "</p></div>"
         )
 
     rep_m = (rec_cand or {}).get("metrics") or {}
     rec_pct = rep_m.get("recovery_pct")
     rec_pct_txt = f"{float(rec_pct):.1f}%" if rec_pct is not None else "N/A"
-    rec_name = html.escape(str(rec_id or "None (No Auto-Repair Recommended)"))
+    rec_name = html.escape(plain(rec_id))
 
     def _fmt_num(val: Any, decimals: int = 2) -> str:
         if val is None:
@@ -4436,7 +4429,7 @@ def build_recovery_comparison_html(eval_dict: dict[str, Any], target_unit: str =
         if val is None:
             return "N/A"
         fv = float(val)
-        return f"{fv:.3f} ({fv * 100.0:.1f}% explained variation)"
+        return f"{fv:.3f}"
 
     top_cards = [
         (
@@ -4448,13 +4441,13 @@ def build_recovery_comparison_html(eval_dict: dict[str, Any], target_unit: str =
         (
             "Error Recovery %",
             rec_pct_txt,
-            "Share of corruption MAE penalty reversed toward clean baseline: (Corrupted − Repaired) / (Corrupted − Clean). Measures error restoration, not model predictive fit.",
+            RECOVERY_GUIDE,
             "is-info",
         ),
         (
-            "MAE Progression",
+            "Average error (MAE)",
             f"{_fmt_num(clean_m.get('mae'))} → {_fmt_num(corr_m.get('mae'))} → {_fmt_num(rep_m.get('mae'))} {safe_unit}",
-            "Clean baseline → Corrupted batch → Recommended repair (lower is better).",
+            "Before → After the test → Suggested fix. Lower is better.",
             "",
         ),
     ]
@@ -4476,146 +4469,20 @@ def build_recovery_comparison_html(eval_dict: dict[str, Any], target_unit: str =
         '<div class="mr-gen-table-wrap">'
         '<table class="mr-gen-table">'
         "<thead><tr>"
-        f"<th>Stage</th><th>MAE ({safe_unit})</th><th>RMSE ({safe_unit})</th><th>R² (Explained Variation)</th><th>Error Recovery %</th>"
+        f"<th>Stage</th><th>MAE ({safe_unit})</th><th>RMSE ({safe_unit})</th><th>R² (higher is better)</th><th>Error Recovery %</th>"
         "</tr></thead>"
         "<tbody>"
-        f"<tr><td>Clean Baseline Batch</td><td>{_fmt_num(clean_m.get('mae'))} {safe_unit}</td><td>{_fmt_num(clean_m.get('rmse'))} {safe_unit}</td><td>{_fmt_r2(clean_m.get('r2'))}</td><td>Reference (0% penalty)</td></tr>"
-        f"<tr><td>Corrupted Batch</td><td>{_fmt_num(corr_m.get('mae'))} {safe_unit}</td><td>{_fmt_num(corr_m.get('rmse'))} {safe_unit}</td><td>{_fmt_r2(corr_m.get('r2'))}</td><td>0.0% recovered</td></tr>"
-        f"<tr><td>{rep_row_label}</td><td>{rep_mae_cell}</td><td>{rep_rmse_cell}</td><td>{rep_r2_cell}</td><td>{html.escape(rec_pct_txt)} (penalty reversed)</td></tr>"
+        f"<tr><td>Before the test</td><td>{_fmt_num(clean_m.get('mae'))} {safe_unit}</td><td>{_fmt_num(clean_m.get('rmse'))} {safe_unit}</td><td>{_fmt_r2(clean_m.get('r2'))}</td><td>Starting point</td></tr>"
+        f"<tr><td>Test copy</td><td>{_fmt_num(corr_m.get('mae'))} {safe_unit}</td><td>{_fmt_num(corr_m.get('rmse'))} {safe_unit}</td><td>{_fmt_r2(corr_m.get('r2'))}</td><td>Before repair</td></tr>"
+        f"<tr><td>{rep_row_label}</td><td>{rep_mae_cell}</td><td>{rep_rmse_cell}</td><td>{rep_r2_cell}</td><td>{html.escape(rec_pct_txt)}</td></tr>"
         "</tbody></table></div>"
     )
     return f'<div class="mr-kv-grid">{top_html}</div>{table_html}'
 
 
 def build_recovery_explanation_html(run_record: dict[str, Any], target_unit: str = "units") -> str:
-    """Explain dynamically what improved, what did not, and why in Step 05."""
-    eval_dict = run_record.get("evaluation") or {}
-    diag_dict = run_record.get("diagnosis") or {}
-    safe_unit = html.escape(str(target_unit or "units").strip() or "units")
-    has_labels = bool(eval_dict.get("has_labels", False))
-    clean_m = eval_dict.get("clean_metrics") or {}
-    corr_m = eval_dict.get("corrupted_metrics") or {}
-    cands = list(eval_dict.get("candidate_evaluations") or [])
-    rec_id = eval_dict.get("recommended_candidate_id")
-    outcome = str(eval_dict.get("recommendation_outcome") or "")
-    rec_cand = next((c for c in cands if c.get("candidate_id") == rec_id), None)
-
-    improved_points: list[str] = []
-    not_improved_points: list[str] = []
-
-    if outcome == "no_repair_needed":
-        improved_points.append(
-            "No repair was needed because the batch matched healthy training bounds, so preserving the input avoided unnecessary edits."
-        )
-    elif not has_labels:
-        passed_cands = [c["candidate_id"] for c in cands if c.get("constraints_passed")]
-        if passed_cands:
-            improved_points.append(
-                f"Schema and diversity checks passed for {', '.join(f'<code>{html.escape(str(x))}</code>' for x in passed_cands)}, confirming repaired distributions remain valid for frozen-model inference."
-            )
-        not_improved_points.append(
-            "MAE, RMSE, R², and error recovery percentage could not be scored because ground-truth target labels were missing from this batch."
-        )
-    elif rec_cand and rec_cand.get("metrics", {}).get("mae") is not None and corr_m.get("mae") is not None:
-        rep_m = rec_cand["metrics"]
-        c_mae = float(clean_m["mae"])
-        k_mae = float(corr_m["mae"])
-        r_mae = float(rep_m["mae"])
-        mae_gain = k_mae - r_mae
-        rec_pct = rep_m.get("recovery_pct")
-        rec_txt = f"{float(rec_pct):.1f}%" if rec_pct is not None else "N/A"
-        k_rmse = corr_m.get("rmse")
-        r_rmse = rep_m.get("rmse")
-        rmse_txt = (
-            f" RMSE shifted from <strong>{float(k_rmse):,.2f}</strong> to <strong>{float(r_rmse):,.2f} {safe_unit}</strong>"
-            if k_rmse is not None and r_rmse is not None
-            else ""
-        )
-        k_r2 = corr_m.get("r2")
-        r_r2 = rep_m.get("r2")
-        r2_txt = (
-            f" and R² changed from <strong>{float(k_r2):.3f}</strong> to <strong>{float(r_r2):.3f}</strong>"
-            if k_r2 is not None and r_r2 is not None
-            else ""
-        )
-
-        if mae_gain > 1e-6:
-            improved_points.append(
-                f"<code>{html.escape(str(rec_id))}</code> lowered MAE from <strong>{k_mae:,.2f}</strong> to "
-                f"<strong>{r_mae:,.2f} {safe_unit}</strong> (<strong>{mae_gain:,.2f} {safe_unit}</strong> error reduction, "
-                f"reversing <strong>{rec_txt}</strong> of the incident MAE penalty).{rmse_txt}{r2_txt}."
-            )
-            if rec_pct is not None and float(rec_pct) > 100.0:
-                improved_points.append(
-                    f"Recovery exceeded 100% ({float(rec_pct):.1f}%) because the repaired feature values on the {int(rec_cand.get('rows_modified', 0))} modified rows yielded slightly lower test error than the raw uncorrupted values."
-                )
-        else:
-            not_improved_points.append(
-                f"<code>{html.escape(str(rec_id))}</code> restored schema completeness across {int(rec_cand.get('rows_modified', 0))} rows "
-                f"with <strong>0.00 {safe_unit}</strong> MAE change ({k_mae:,.2f} → {r_mae:,.2f}) because the frozen pipeline already imputes global medians internally."
-            )
-
-        if c_mae < r_mae - 1e-6 and rec_pct is not None and float(rec_pct) < 100.0:
-            not_improved_points.append(
-                f"A residual gap of <strong>{r_mae - c_mae:,.2f} {safe_unit}</strong> remains compared to Clean MAE ({c_mae:,.2f}) because imputation/clipping estimates approximate rather than exact original values."
-            )
-    else:
-        not_improved_points.append(
-            "No automatic repair was applied because either uncertainty was too high (manual review required) or every tested candidate failed constraints / worsened MAE."
-        )
-
-    # Examine non-recommended candidates to explain why alternatives did not improve or were rejected
-    for c in cands:
-        cid = str(c.get("candidate_id") or "")
-        if cid == rec_id or cid == "no_repair_needed":
-            continue
-        status = str(c.get("status") or "")
-        cm = c.get("metrics") or {}
-        if status in ("rejected_constraint", "rejected_harmful", "blocked_uncertain"):
-            notes = "; ".join(html.escape(str(n)) for n in (c.get("constraint_notes") or []))
-            not_improved_points.append(
-                f"<code>{html.escape(cid)}</code> was rejected (<code>{html.escape(status)}</code>): {notes or 'failed safety or improvement checks.'}"
-            )
-        elif has_labels and cm.get("mae") is not None and corr_m.get("mae") is not None:
-            delta = float(cm["mae"]) - float(corr_m["mae"])
-            if abs(delta) <= 1e-6:
-                not_improved_points.append(
-                    f"<code>{html.escape(cid)}</code> produced 0.0% recovery (MAE unchanged at <strong>{float(cm['mae']):,.2f} {safe_unit}</strong>) because it matched the frozen model's built-in fallback preprocessing."
-                )
-            elif delta > 0:
-                not_improved_points.append(
-                    f"<code>{html.escape(cid)}</code> worsened MAE by <strong>{delta:+,.2f} {safe_unit}</strong> and was not selected."
-                )
-            else:
-                improved_points.append(
-                    f"Alternative <code>{html.escape(cid)}</code> also reduced MAE to <strong>{float(cm['mae']):,.2f} {safe_unit}</strong> "
-                    f"(recovery {html.escape(str(cm.get('recovery_display', 'N/A')))}), though less effectively than the recommended candidate."
-                )
-
-    # Mention unaddressed manual-review features (e.g. unseen categories alongside a numeric fix)
-    repaired_feats = set((rec_cand or {}).get("target_features") or [])
-    for f in diag_dict.get("feature_findings") or []:
-        if f.get("is_flagged_error") and f.get("requires_manual_review") and str(f.get("feature")) not in repaired_feats:
-            not_improved_points.append(
-                f"Flagged feature <code>{html.escape(str(f.get('feature')))}</code> (<code>{html.escape(str(f.get('suspected_cause')))}</code>) was not automatically modified and still requires manual review."
-            )
-
-    if not improved_points:
-        improved_points.append("Validation guardrails successfully protected the frozen model from unverified or harmful modifications.")
-    if not not_improved_points:
-        not_improved_points.append("No remaining candidate regressions or blocked repairs were observed for this experiment.")
-
-    imp_li = "".join(f"<li>{p}</li>" for p in improved_points)
-    not_li = "".join(f"<li>{p}</li>" for p in not_improved_points)
-    return (
-        '<div class="mr-explain-panel">'
-        '<div class="mr-explain-title">What Improved, What Did Not, and Why</div>'
-        '<p class="mr-explain-body"><strong>What Improved:</strong></p>'
-        f'<ul class="mr-explain-list">{imp_li}</ul>'
-        '<p class="mr-explain-body" style="margin-top:0.65rem;"><strong>What Did Not Improve &amp; Why:</strong></p>'
-        f'<ul class="mr-explain-list">{not_li}</ul>'
-        "</div>"
-    )
+    result = html.escape(repair_result(run_record, target_unit))
+    return f'<div class="mr-explain-panel"><p class="mr-explain-body">{result}</p></div>'
 
 
 def build_final_report_summary_html(
@@ -4626,112 +4493,33 @@ def build_final_report_summary_html(
 ) -> str:
     """Build Step 06 Final Experiment Report cards, remaining warnings, and complete workflow summary."""
     cs = run_record.get("summary") or {}
-    eval_dict = run_record.get("evaluation") or {}
     diag_dict = run_record.get("diagnosis") or {}
     inc_cfg = run_record.get("incident_config") or {}
-    safe_unit = html.escape(str(target_unit or "units").strip() or "units")
-
-    run_id = str(run_record.get("run_id") or "")
-    created_txt = str(run_record.get("created_at") or "")[:19].replace("T", " ") + " UTC"
-    scenario_label = _friendly_scenario_label(cs.get("scenario"))
-    outcome_label, pill_cls, _, _ = _friendly_outcome_tuple(cs.get("recommendation_outcome"))
-    rec_id = cs.get("recommended_candidate_id")
-
-    # Remaining warnings
-    remaining_warnings: list[str] = []
-    for w in (record.get("validation_summary") or {}).get("warnings") or []:
-        remaining_warnings.append(f"Dataset Validation: {w}")
-    for iss in diag_dict.get("schema_issues") or []:
-        remaining_warnings.append(f"Schema: {iss}")
-    for f in diag_dict.get("feature_findings") or []:
-        if f.get("requires_manual_review"):
-            ev_txt = "; ".join(str(e) for e in (f.get("evidence") or []))
-            remaining_warnings.append(
-                f"Manual review on '{f.get('feature')}' ({f.get('suspected_cause')}): {ev_txt}"
-            )
-    for note in eval_dict.get("notes") or []:
-        remaining_warnings.append(str(note))
-
-    cards = [
-        ("Saved Experiment ID", f"<code>{html.escape(run_id)}</code>", "Persisted in SQLite and JSON report storage.", ""),
-        ("Saved Timestamp", html.escape(created_txt), f"Split: <code>{html.escape(str(run_record.get('evaluation_split') or 'test'))}</code> · Seed: <strong>{int(run_record.get('seed', 42))}</strong>", "is-info"),
-        ("Scenario Tested", html.escape(scenario_label), f"Feature: <code>{html.escape(str(cs.get('target_feature') or 'None'))}</code> · Severity: <strong>{html.escape(str(cs.get('severity_label') or 'none'))}</strong>", ""),
-        ("Final Result", f'<span class="mr-status-pill {pill_cls}">{html.escape(outcome_label)}</span>', f"Recommended: <code>{html.escape(str(rec_id or 'None'))}</code>", ""),
-    ]
-    cards_html = "".join(
-        f'<div class="mr-kv-card {cls}">'
-        f'<div class="mr-bm-label">{title}</div>'
-        f'<div class="mr-kv-val">{val}</div>'
-        f'<p class="mr-bm-desc">{desc}</p>'
-        f"</div>"
-        for title, val, desc, cls in cards
+    file_name = html.escape(str(record.get("file_name") or "this file"))
+    target = html.escape(str(record.get("target_column") or "the selected number"))
+    params = inc_cfg.get("parameters") or {}
+    scenario = cs.get("scenario") or inc_cfg.get("scenario")
+    change = experiment_change(scenario, cs.get("target_feature") or inc_cfg.get("target_feature"), params)
+    count = 0 if scenario == "clean" else params.get("n_affected")
+    rows = f" Rows affected — {count:,}." if count is not None else ""
+    flagged = ", ".join(diag_dict.get("flagged_features") or [])
+    test = (getattr(art, "baseline_metrics", {}) or {}).get("test", {}).get("mae")
+    baseline = ""
+    if test is not None and run_record.get("model_hash") and getattr(art, "model_hash", None) == run_record.get("model_hash"):
+        baseline = f" Average test error was {display_number(test)} {html.escape(target_unit)}."
+    notes = "".join(
+        f'<p class="mr-explain-body">{html.escape(warning_text(w))}</p>'
+        for w in (record.get("validation_summary") or {}).get("warnings", [])
     )
-
-    if remaining_warnings:
-        warn_body = (
-            '<ul class="mr-explain-list">'
-            + "".join(f"<li>{html.escape(w)}</li>" for w in remaining_warnings)
-            + "</ul>"
-        )
-        warn_cls = "is-warn"
-    else:
-        warn_body = '<p class="mr-explain-body">No remaining warnings — all validation, diagnosis, and repair checks completed cleanly.</p>'
-        warn_cls = ""
-
-    # Overall workflow summary combining Steps 01–06 dynamically
-    file_name = html.escape(str(record.get("file_name") or "dataset.csv"))
-    n_rows = int(record.get("row_count", 0))
-    n_cols = int(record.get("column_count", 0))
-    target_col = html.escape(str(record.get("target_column") or ""))
-    model_hash_txt = html.escape(str(getattr(art, "model_hash", "") or run_record.get("model_hash") or ""))
-    base_test_mae = (getattr(art, "baseline_metrics", {}) or {}).get("test", {}).get("mae") if art else None
-    base_seg = (
-        f"frozen baseline <code>{model_hash_txt}</code> (held-out Test MAE {float(base_test_mae):,.2f} {safe_unit})"
-        if base_test_mae is not None
-        else f"frozen baseline <code>{model_hash_txt}</code>"
-    )
-    flagged_list = diag_dict.get("flagged_features") or []
-    diag_seg = (
-        f"flagged {', '.join(f'<code>{html.escape(str(x))}</code>' for x in flagged_list)}"
-        if flagged_list
-        else "flagged zero faulty features"
-    )
-    if cs.get("has_labels") and cs.get("clean_mae") is not None and cs.get("corrupted_mae") is not None:
-        c_mae = float(cs["clean_mae"])
-        k_mae = float(cs["corrupted_mae"])
-        rep_mae = cs.get("repaired_mae")
-        rec_pct = cs.get("recovery_pct")
-        if rep_mae is not None and rec_pct is not None:
-            eval_seg = (
-                f"MAE shifted from {c_mae:,.2f} (clean) to {k_mae:,.2f} (corrupted) and recovered to "
-                f"{float(rep_mae):,.2f} {safe_unit} via <code>{html.escape(str(rec_id))}</code> "
-                f"({float(rec_pct):.1f}% of the incident penalty reversed)"
-            )
-        else:
-            eval_seg = (
-                f"MAE moved from {c_mae:,.2f} (clean) to {k_mae:,.2f} {safe_unit} (corrupted) with outcome "
-                f"<strong>{html.escape(outcome_label)}</strong>"
-            )
-    else:
-        eval_seg = f"completed unlabelled constraint validation with outcome <strong>{html.escape(outcome_label)}</strong>"
-
-    summary_sentence = (
-        f"Validated <strong>{file_name}</strong> ({n_rows:,} rows, {n_cols} columns, target <code>{target_col}</code>, seed {int(record.get('seed', 42))}), "
-        f"evaluated the {base_seg}, simulated <strong>{html.escape(scenario_label)}</strong> ({html.escape(str(inc_cfg.get('description') or ''))}), "
-        f"ran truth-blind diagnosis which {diag_seg}, and {eval_seg}. "
-        f"The complete workflow is persisted under report ID <code>{html.escape(run_id)}</code>."
-    )
-
     return (
-        f'<div class="mr-kv-grid">{cards_html}</div>'
-        f'<div class="mr-explain-panel {warn_cls}">'
-        '<div class="mr-explain-title">Remaining Warnings</div>'
-        f"{warn_body}"
-        "</div>"
-        '<div class="mr-explain-panel is-info">'
-        '<div class="mr-explain-title">Overall Workflow Summary</div>'
-        f'<p class="mr-explain-body">{summary_sentence}</p>'
-        "</div>"
+        '<div class="mr-explain-panel">'
+        f'<div class="mr-explain-title">{file_name} · {readable_date(run_record.get("created_at"))}</div>'
+        f'<p class="mr-explain-body">The model learned to predict <strong>{target}</strong>.{baseline} '
+        f'{html.escape(change)}{rows} Columns flagged by the checks — <strong>{html.escape(flagged or "None")}</strong>.</p>'
+        f'<p class="mr-explain-body">{html.escape(repair_result(run_record, target_unit))}</p>{notes}</div>'
+        + build_saved_run_metrics_html(run_record)
+        + f'<p class="mr-bm-desc">Lower MAE means smaller mistakes. {RECOVERY_GUIDE}</p>'
+        + build_manual_review_warnings_html(diag_dict)
     )
 
 
@@ -4754,8 +4542,8 @@ def plot_saved_feature_shift_summary(
         return _apply_chart_theme(fig, theme, height=310)
 
     feat_name = str(chosen_f.get("feature") or "feature")
-    metrics_x = ["Missing Rate (%)", "Extreme Outlier (%)", "Schema Violation (%)"]
-    train_y = [float(chosen_f.get("train_missing_rate", 0.0)) * 100.0, 0.0, 0.0]
+    metrics_x = ["Missing Rate (%)", "Extreme values (%)", "Outside limits or new (%)"]
+    train_y = [float(chosen_f["train_missing_rate"]) * 100 if chosen_f.get("train_missing_rate") is not None else None, None, None]
     inc_y = [
         float(chosen_f.get("incoming_missing_rate", 0.0)) * 100.0,
         float(chosen_f.get("extreme_outlier_rate", 0.0)) * 100.0,
@@ -4768,7 +4556,7 @@ def plot_saved_feature_shift_summary(
             x=metrics_x,
             y=train_y,
             marker_color=t["neutral_series"],
-            text=[f"{v:.1f}%" for v in train_y],
+            text=[f"{v:.1f}%" if v is not None else "" for v in train_y],
             textposition="outside",
         )
     )
@@ -4783,10 +4571,10 @@ def plot_saved_feature_shift_summary(
         )
     )
     fig.update_layout(
-        title=f"Saved Distribution & Quality Shift Summary: {feat_name}",
+        title=f"Checks for {feat_name}",
         barmode="group",
         yaxis_title="Rate (%)",
-        yaxis=dict(range=[0.0, max(max(inc_y + train_y, default=10.0) * 1.25, 10.0)]),
+        yaxis=dict(range=[0.0, max(max((v for v in inc_y + train_y if v is not None), default=0.0) * 1.25, 10.0)]),
         margin=dict(l=20, r=20, t=52, b=40),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
     )
@@ -4804,7 +4592,7 @@ def plot_saved_error_impact(
     corr_m = eval_dict.get("corrupted_metrics") or {}
     if not eval_dict.get("has_labels") or not clean_m or not corr_m:
         fig = go.Figure()
-        fig.update_layout(title="Prediction Error Impact (Unlabelled Batch — MAE/RMSE N/A)")
+        fig.update_layout(title="Error scores unavailable")
         return _apply_chart_theme(fig, theme, height=310)
 
     x_labels = ["MAE", "RMSE"]
@@ -4824,7 +4612,7 @@ def plot_saved_error_impact(
     )
     fig.add_trace(
         go.Bar(
-            name="Corrupted Batch",
+            name="Test copy",
             x=x_labels,
             y=corr_vals,
             marker_color=t["danger"],
@@ -4833,7 +4621,7 @@ def plot_saved_error_impact(
         )
     )
     fig.update_layout(
-        title=f"Prediction Impact: Clean vs Corrupted Error ({target_unit})",
+        title=f"Before and after ({target_unit})",
         barmode="group",
         yaxis_title=f"Error ({target_unit})",
         yaxis=dict(range=[0.0, max(clean_vals + corr_vals, default=1.0) * 1.22]),
