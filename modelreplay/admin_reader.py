@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from .data import load_csv_source
+from .data import compute_dataframe_hash, DataValidationError, load_csv_source
 from .storage import filter_runs_for_dataset, load_uploaded_dataset_bytes, StorageError
 from .wording import cause, recovery_scope
 
@@ -150,6 +150,7 @@ def _experiment(db, user, run):
 
 def read_portal(root: Path, user=None, dataset=None, run=None):
     """Read one consistent snapshot. IDs must belong to their selected parent."""
+    root = Path(root).resolve()
     uri = (root / "modelreplay.db").as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         db.row_factory = sqlite3.Row
@@ -177,28 +178,48 @@ def read_portal(root: Path, user=None, dataset=None, run=None):
                     baseline=None if mismatch else baseline, mismatch=mismatch, result=result)
 
 
-def read_uploaded_csv_bytes(root: Path, user_id: str, dataset_id: str):
-    """Read the exact saved CSV after confirming its owner and saved file hash."""
-    uri = (root / "modelreplay.db").as_uri() + "?mode=ro"
+def _load_verified_upload(root: Path, user_id: str, dataset_id: str, *, parse_frame: bool = False):
+    """Load an owner's saved CSV bytes and verify integrity against raw or DataFrame SHA-256."""
+    resolved_root = Path(root).resolve()
+    uri = (resolved_root / "modelreplay.db").as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA query_only=ON")
+        db.execute("PRAGMA trusted_schema=OFF")
         row = db.execute("""
             SELECT file_name, file_path, dataset_hash, row_count, column_count
             FROM uploaded_datasets WHERE user_id = ? AND dataset_id = ?
         """, (user_id, dataset_id)).fetchone()
     if row is None:
         raise LookupError("This dataset does not belong to the selected user.")
-    csv_bytes = load_uploaded_dataset_bytes(dict(row), uploads_dir=root / "uploads")
-    if hashlib.sha256(csv_bytes).hexdigest()[:16] != row["dataset_hash"]:
-        raise StorageError("The saved file does not match its dataset record.")
-    return csv_bytes, dict(row)
+
+    row_dict = dict(row)
+    csv_bytes = load_uploaded_dataset_bytes(row_dict, uploads_dir=resolved_root / "uploads")
+    raw_matches = hashlib.sha256(csv_bytes).hexdigest()[:16] == row_dict["dataset_hash"]
+
+    frame = None
+    if parse_frame or not raw_matches:
+        try:
+            frame = load_csv_source(csv_bytes)
+        except DataValidationError as exc:
+            if not raw_matches:
+                raise StorageError("The saved file does not match its dataset record.") from exc
+            raise
+        if not raw_matches and compute_dataframe_hash(frame) != row_dict["dataset_hash"]:
+            raise StorageError("The saved file does not match its dataset record.")
+        if len(frame) != row_dict["row_count"] or len(frame.columns) != row_dict["column_count"]:
+            raise StorageError("The saved file size does not match its dataset record.")
+
+    return csv_bytes, row_dict, frame
+
+
+def read_uploaded_csv_bytes(root: Path, user_id: str, dataset_id: str):
+    """Read the exact saved CSV after confirming its owner and saved file hash."""
+    csv_bytes, row_dict, _ = _load_verified_upload(root, user_id, dataset_id, parse_frame=False)
+    return csv_bytes, row_dict
 
 
 def read_uploaded_dataset(root: Path, user_id: str, dataset_id: str):
     """Read a selected owner's original CSV for the read-only dataset view."""
-    csv_bytes, row = read_uploaded_csv_bytes(root, user_id, dataset_id)
-    frame = load_csv_source(csv_bytes)
-    if len(frame) != row["row_count"] or len(frame.columns) != row["column_count"]:
-        raise StorageError("The saved file size does not match its dataset record.")
+    csv_bytes, _, frame = _load_verified_upload(root, user_id, dataset_id, parse_frame=True)
     return frame, csv_bytes
