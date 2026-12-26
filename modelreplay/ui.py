@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import base64
+from functools import lru_cache
 import html
+from pathlib import Path
+from urllib.parse import quote
 from modelreplay.wording import (
     RECOVERY_GUIDE, cause, display_number, evidence, experiment_change, plain, readable_date,
     repair_result, review_action, saved_recovery_scope, warning_text,
@@ -16,63 +20,126 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 
+_ASSETS_DIR = Path(__file__).resolve().parents[1] / "assets"
+
+
+@lru_cache(maxsize=8)
+def get_logo_data_uri(theme: str = "light", icon_only: bool = False) -> str:
+    """Return a cached base64 PNG data URI for the supplied ModelReplay logo asset."""
+    is_dark = theme == "dark"
+    if icon_only:
+        filename = "modelreplay-mark-dark.png" if is_dark else "modelreplay-mark.png"
+    else:
+        filename = "modelreplay-logo-dark.png" if is_dark else "modelreplay-logo.png"
+    path = _ASSETS_DIR / filename
+    if not path.is_file():
+        return ""
+    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:image/png;base64,{encoded}"
+
+
+def get_mark_icon_path(theme: str = "light") -> Path | None:
+    """Return the path to the square ModelReplay mark icon for page favicon usage."""
+    filename = "modelreplay-mark-dark.png" if theme == "dark" else "modelreplay-mark.png"
+    path = _ASSETS_DIR / filename
+    return path if path.is_file() else None
+
+
+def render_brand_logo_html(
+    theme: str = "light",
+    *,
+    icon_only: bool = False,
+    height_px: int = 32,
+    alt: str = "ModelReplay",
+    responsive_compact: bool = False,
+) -> str:
+    """Render the supplied ModelReplay logo cleanly without stretching or distortion."""
+    safe_alt = html.escape(alt)
+    if icon_only:
+        src = get_logo_data_uri(theme, icon_only=True)
+        if not src:
+            return f'<span class="mr-brand-name">{safe_alt}</span>'
+        return (
+            f'<img class="mr-logo-img mr-logo-mark" src="{src}" alt="{safe_alt}" '
+            f'style="height:{int(height_px)}px;width:auto;max-width:100%;object-fit:contain;display:block;" />'
+        )
+
+    full_src = get_logo_data_uri(theme, icon_only=False)
+    mark_src = get_logo_data_uri(theme, icon_only=True)
+    if not full_src:
+        return f'<span class="mr-brand-name">{safe_alt}</span>'
+    if responsive_compact and mark_src:
+        return (
+            '<span class="mr-logo-responsive">'
+            f'<img class="mr-logo-img mr-logo-full" src="{full_src}" alt="{safe_alt}" '
+            f'style="height:{int(height_px)}px;width:auto;max-width:100%;object-fit:contain;" />'
+            f'<img class="mr-logo-img mr-logo-compact" src="{mark_src}" alt="{safe_alt}" '
+            f'style="height:{int(height_px)}px;width:auto;max-width:100%;object-fit:contain;" />'
+            "</span>"
+        )
+    return (
+        f'<img class="mr-logo-img" src="{full_src}" alt="{safe_alt}" '
+        f'style="height:{int(height_px)}px;width:auto;max-width:100%;object-fit:contain;display:block;" />'
+    )
+
+
 THEMES: dict[str, dict[str, str]] = {
     "light": {
         "name": "light",
-        "bg": "#F6F8F9",
+        "bg": "#FAF9F6",
         "surface": "#FFFFFF",
-        "surface_alt": "#EEF3F5",
-        "sidebar_bg": "#F1F5F6",
-        "border": "#D7E0E4",
-        "border_strong": "#B7C6CD",
-        "text": "#0F1E26",
-        "text_secondary": "#374C57",
-        "text_muted": "#5C717D",
-        "accent": "#0F766E",
-        "accent_hover": "#0B5E58",
-        "accent_btn_text": "#FFFFFF",
-        "accent_soft": "#E3F3F1",
-        "danger": "#BE123C",
-        "danger_soft": "#FFEBEF",
-        "warn": "#B45309",
-        "warn_soft": "#FEF3C7",
-        "ok": "#0F766E",
-        "ok_soft": "#CCFBF1",
-        "info": "#0369A1",
-        "info_soft": "#E0F2FE",
-        "neutral_series": "#334155",
-        "muted_series": "#94A3B8",
-        "grid": "rgba(15, 30, 38, 0.08)",
-        "shadow": "0 1px 3px rgba(15, 30, 38, 0.06), 0 4px 12px rgba(15, 30, 38, 0.03)",
+        "surface_alt": "#F2F1EC",
+        "sidebar_bg": "#F4F3EE",
+        "border": "#E3E1DA",
+        "border_strong": "#C9C6BD",
+        "text": "#1F231E",
+        "text_secondary": "#4B5149",
+        "text_muted": "#6E746B",
+        "accent": "#4E5A4C",
+        "accent_hover": "#3B4539",
+        "accent_btn_text": "#FAF9F6",
+        "accent_soft": "#ECEFE9",
+        "danger": "#914642",
+        "danger_soft": "#F6EAE9",
+        "warn": "#8C6635",
+        "warn_soft": "#F6EFE4",
+        "ok": "#48634B",
+        "ok_soft": "#EAF0EA",
+        "info": "#4F626E",
+        "info_soft": "#EAEFF2",
+        "neutral_series": "#444842",
+        "muted_series": "#A3A89F",
+        "grid": "rgba(31, 35, 30, 0.07)",
+        "shadow": "0 1px 2px rgba(31, 35, 30, 0.04), 0 6px 16px rgba(31, 35, 30, 0.03)",
         "plotly_template": "plotly_white",
     },
     "dark": {
         "name": "dark",
-        "bg": "#0B1215",
-        "surface": "#121D22",
-        "surface_alt": "#18262C",
-        "sidebar_bg": "#0F191E",
-        "border": "#24363F",
-        "border_strong": "#364E59",
-        "text": "#ECF3F5",
-        "text_secondary": "#BFD0D8",
-        "text_muted": "#8AA0AB",
-        "accent": "#2DD4BF",
-        "accent_hover": "#5EEAD4",
-        "accent_btn_text": "#052E2B",
-        "accent_soft": "#103532",
-        "danger": "#FB7185",
-        "danger_soft": "#3D131D",
-        "warn": "#FBBF24",
-        "warn_soft": "#38270A",
-        "ok": "#2DD4BF",
-        "ok_soft": "#113834",
-        "info": "#38BDF8",
-        "info_soft": "#0E2B3E",
-        "neutral_series": "#CBD5E1",
-        "muted_series": "#64748B",
-        "grid": "rgba(236, 243, 245, 0.09)",
-        "shadow": "0 2px 6px rgba(0, 0, 0, 0.35), 0 8px 20px rgba(0, 0, 0, 0.22)",
+        "bg": "#141615",
+        "surface": "#1B1E1C",
+        "surface_alt": "#232724",
+        "sidebar_bg": "#171918",
+        "border": "#2E3330",
+        "border_strong": "#414743",
+        "text": "#EAECE8",
+        "text_secondary": "#BFC4BC",
+        "text_muted": "#8E948B",
+        "accent": "#9AA897",
+        "accent_hover": "#B1BEB0",
+        "accent_btn_text": "#141615",
+        "accent_soft": "#242B24",
+        "danger": "#C9807B",
+        "danger_soft": "#2F1D1C",
+        "warn": "#C7A26B",
+        "warn_soft": "#2D2519",
+        "ok": "#87A88A",
+        "ok_soft": "#1E2B20",
+        "info": "#88A2B2",
+        "info_soft": "#1D272E",
+        "neutral_series": "#D0D4CE",
+        "muted_series": "#6B7169",
+        "grid": "rgba(234, 236, 232, 0.08)",
+        "shadow": "0 1px 3px rgba(0, 0, 0, 0.28), 0 8px 20px rgba(0, 0, 0, 0.16)",
         "plotly_template": "plotly_dark",
     },
 }
@@ -82,100 +149,117 @@ def get_theme_tokens(theme: str = "light") -> dict[str, str]:
     return THEMES["dark"] if theme == "dark" else THEMES["light"]
 
 
+_SVG_ICON_PATHS: dict[str, str] = {
+    "database": (
+        '<ellipse cx="12" cy="5" rx="9" ry="3"/>'
+        '<path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>'
+        '<path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>'
+    ),
+    "cpu": (
+        '<rect x="4" y="4" width="16" height="16" rx="2"/>'
+        '<rect x="9" y="9" width="6" height="6"/>'
+        '<path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>'
+    ),
+    "zap": '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    "search": (
+        '<circle cx="11" cy="11" r="8"/>'
+        '<line x1="21" y1="21" x2="16.65" y2="16.65"/>'
+    ),
+    "shield": (
+        '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'
+        '<path d="m9 12 2 2 4-4"/>'
+    ),
+    "chart": (
+        '<path d="M3 3v18h18"/>'
+        '<path d="m19 9-5 5-4-4-3 3"/>'
+    ),
+    "clock": (
+        '<circle cx="12" cy="12" r="10"/>'
+        '<polyline points="12 6 12 12 16 14"/>'
+    ),
+    "alert": (
+        '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>'
+        '<line x1="12" y1="9" x2="12" y2="13"/>'
+        '<line x1="12" y1="17" x2="12.01" y2="17"/>'
+    ),
+    "lock": (
+        '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>'
+        '<path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
+    ),
+    "sliders": (
+        '<line x1="4" y1="21" x2="4" y2="14"/>'
+        '<line x1="4" y1="10" x2="4" y2="3"/>'
+        '<line x1="12" y1="21" x2="12" y2="12"/>'
+        '<line x1="12" y1="8" x2="12" y2="3"/>'
+        '<line x1="20" y1="21" x2="20" y2="16"/>'
+        '<line x1="20" y1="12" x2="20" y2="3"/>'
+        '<line x1="1" y1="14" x2="7" y2="14"/>'
+        '<line x1="9" y1="8" x2="15" y2="8"/>'
+        '<line x1="17" y1="16" x2="23" y2="16"/>'
+    ),
+    "check": '<polyline points="20 6 9 17 4 12"/>',
+    "folder": (
+        '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>'
+    ),
+    "user": (
+        '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>'
+        '<circle cx="12" cy="7" r="4"/>'
+    ),
+    "home": (
+        '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+        '<polyline points="9 22 9 12 15 12 15 22"/>'
+    ),
+    "login": (
+        '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>'
+        '<polyline points="10 17 15 12 10 7"/>'
+        '<line x1="15" y1="12" x2="3" y2="12"/>'
+    ),
+    "logout": (
+        '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>'
+        '<polyline points="16 17 21 12 16 7"/>'
+        '<line x1="21" y1="12" x2="9" y2="12"/>'
+    ),
+    "layers": (
+        '<polygon points="12 2 2 7 12 12 22 7 12 2"/>'
+        '<polyline points="2 17 12 22 22 17"/>'
+        '<polyline points="2 12 12 17 22 12"/>'
+    ),
+}
+
+
 def svg_icon(name: str, size: int = 18, color: str = "currentColor") -> str:
     """Crisp inline stroke icons (1.6px stroke) with consistent geometry."""
-    paths = {
-        "database": (
-            '<ellipse cx="12" cy="5" rx="9" ry="3"/>'
-            '<path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>'
-            '<path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>'
-        ),
-        "cpu": (
-            '<rect x="4" y="4" width="16" height="16" rx="2"/>'
-            '<rect x="9" y="9" width="6" height="6"/>'
-            '<path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>'
-        ),
-        "zap": '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
-        "search": (
-            '<circle cx="11" cy="11" r="8"/>'
-            '<line x1="21" y1="21" x2="16.65" y2="16.65"/>'
-        ),
-        "shield": (
-            '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'
-            '<path d="m9 12 2 2 4-4"/>'
-        ),
-        "chart": (
-            '<path d="M3 3v18h18"/>'
-            '<path d="m19 9-5 5-4-4-3 3"/>'
-        ),
-        "clock": (
-            '<circle cx="12" cy="12" r="10"/>'
-            '<polyline points="12 6 12 12 16 14"/>'
-        ),
-        "alert": (
-            '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>'
-            '<line x1="12" y1="9" x2="12" y2="13"/>'
-            '<line x1="12" y1="17" x2="12.01" y2="17"/>'
-        ),
-        "lock": (
-            '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>'
-            '<path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
-        ),
-        "sliders": (
-            '<line x1="4" y1="21" x2="4" y2="14"/>'
-            '<line x1="4" y1="10" x2="4" y2="3"/>'
-            '<line x1="12" y1="21" x2="12" y2="12"/>'
-            '<line x1="12" y1="8" x2="12" y2="3"/>'
-            '<line x1="20" y1="21" x2="20" y2="16"/>'
-            '<line x1="20" y1="12" x2="20" y2="3"/>'
-            '<line x1="1" y1="14" x2="7" y2="14"/>'
-            '<line x1="9" y1="8" x2="15" y2="8"/>'
-            '<line x1="17" y1="16" x2="23" y2="16"/>'
-        ),
-        "check": '<polyline points="20 6 9 17 4 12"/>',
-        "folder": (
-            '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>'
-        ),
-        "user": (
-            '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>'
-            '<circle cx="12" cy="7" r="4"/>'
-        ),
-        "home": (
-            '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
-            '<polyline points="9 22 9 12 15 12 15 22"/>'
-        ),
-        "login": (
-            '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>'
-            '<polyline points="10 17 15 12 10 7"/>'
-            '<line x1="15" y1="12" x2="3" y2="12"/>'
-        ),
-        "logout": (
-            '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>'
-            '<polyline points="16 17 21 12 16 7"/>'
-            '<line x1="21" y1="12" x2="9" y2="12"/>'
-        ),
-        "layers": (
-            '<polygon points="12 2 2 7 12 12 22 7 12 2"/>'
-            '<polyline points="2 17 12 22 22 17"/>'
-            '<polyline points="2 12 12 17 22 12"/>'
-        ),
-    }
-    body = paths.get(name, paths["layers"])
+    body = _SVG_ICON_PATHS.get(name, _SVG_ICON_PATHS["layers"])
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
-        f'viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.75" '
+        f'viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.65" '
         f'stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;vertical-align:middle;">'
         f"{body}</svg>"
     )
 
 
+def _svg_mask_uri(name: str) -> str:
+    """Return an encoded SVG data URI for CSS mask-image icons."""
+    body = _SVG_ICON_PATHS.get(name, _SVG_ICON_PATHS["layers"])
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        'stroke="black" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'
+        f"{body}</svg>"
+    )
+    return f"data:image/svg+xml;utf8,{quote(svg)}"
+
+
 def apply_custom_styles(theme: str = "light") -> None:
     """Inject consistent custom CSS tokens, typography, transitions, and theme overrides."""
     t = get_theme_tokens(theme)
+    nav_masks = {
+        idx: _svg_mask_uri(icon_name)
+        for idx, icon_name in enumerate(("home", "database", "zap", "shield", "clock", "folder"), start=1)
+    }
     st.markdown(
         f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root {{
     --mr-bg: {t['bg']};
@@ -202,19 +286,14 @@ def apply_custom_styles(theme: str = "light") -> None:
     --mr-shadow: {t['shadow']};
 }}
 
-@keyframes mrFadeSlideUp {{
-    from {{ opacity: 0; transform: translateY(8px); }}
+@keyframes mrPageEnter {{
+    from {{ opacity: 0; transform: translateY(5px); }}
     to {{ opacity: 1; transform: translateY(0); }}
 }}
 
-@keyframes mrFlowTrack {{
-    0% {{ background-position: 0% 50%; }}
-    100% {{ background-position: 200% 50%; }}
-}}
-
-@keyframes mrDotLive {{
-    0%, 100% {{ transform: scale(1); opacity: 1; }}
-    50% {{ transform: scale(1.35); opacity: 0.65; }}
+@keyframes mrChartReveal {{
+    from {{ opacity: 0; transform: translateY(4px); }}
+    to {{ opacity: 1; transform: translateY(0); }}
 }}
 
 html, body, .stApp {{
@@ -222,29 +301,60 @@ html, body, .stApp {{
     color: var(--mr-text) !important;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
 }}
 
+/* Remove empty top navigation bar while preserving sidebar toggle */
 header[data-testid="stHeader"] {{
-    background-color: transparent !important;
-    border-bottom: 1px solid var(--mr-border);
+    background: transparent !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+    height: 2.25rem !important;
+    min-height: 2.25rem !important;
+    pointer-events: none;
 }}
 
+header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"],
+header[data-testid="stHeader"] button {{
+    pointer-events: auto !important;
+    background-color: var(--mr-surface) !important;
+    border: 1px solid var(--mr-border) !important;
+    border-radius: 0.5rem !important;
+    color: var(--mr-text-secondary) !important;
+    box-shadow: var(--mr-shadow) !important;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
+}}
+
+header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"]:hover,
+header[data-testid="stHeader"] button:hover {{
+    background-color: var(--mr-surface-alt) !important;
+    border-color: var(--mr-border-strong) !important;
+    color: var(--mr-text) !important;
+}}
+
+[data-testid="stToolbarActions"],
 [data-testid="stAppDeployButton"],
 [data-testid="stMainMenu"],
+[data-testid="stDecoration"],
 #MainMenu {{
     display: none !important;
 }}
 
 .main .block-container,
 [data-testid="stMainBlockContainer"] {{
-    padding-top: 1.75rem;
-    padding-bottom: 3rem;
-    max-width: 1440px !important;
-    animation: mrFadeSlideUp 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    padding-top: 1.4rem !important;
+    padding-bottom: 3.5rem !important;
+    max-width: 1240px !important;
+    animation: mrPageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}}
+
+[data-testid="stPlotlyChart"] {{
+    animation: mrChartReveal 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }}
 
 h1, h2, h3, h4, h5, h6 {{
     color: var(--mr-text) !important;
+    font-weight: 600 !important;
     letter-spacing: -0.015em;
 }}
 
@@ -256,11 +366,17 @@ p, li, span, label, div.stMarkdown {{
     color: var(--mr-text-muted) !important;
 }}
 
+hr {{
+    border: none !important;
+    border-top: 1px solid var(--mr-border) !important;
+    margin: 1.6rem 0 !important;
+}}
+
 code {{
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important;
     background-color: var(--mr-surface-alt) !important;
-    color: var(--mr-accent) !important;
-    padding: 0.12rem 0.36rem;
+    color: var(--mr-text) !important;
+    padding: 0.1rem 0.38rem;
     border-radius: 0.3rem;
     border: 1px solid var(--mr-border);
     font-size: 0.84em;
@@ -268,30 +384,290 @@ code {{
     overflow-wrap: break-word;
 }}
 
-/* Sidebar styling */
+/* Responsive brand logo */
+.mr-logo-img {{
+    display: block;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    user-select: none;
+}}
+
+.mr-logo-responsive {{
+    display: inline-flex;
+    align-items: center;
+}}
+
+.mr-logo-responsive .mr-logo-compact {{
+    display: none;
+}}
+
+@media (max-width: 460px) {{
+    .mr-logo-responsive .mr-logo-full {{
+        display: none;
+    }}
+    .mr-logo-responsive .mr-logo-compact {{
+        display: block;
+    }}
+}}
+
+/* Sidebar & primary navigation */
 section[data-testid="stSidebar"] {{
     background-color: var(--mr-sidebar) !important;
     border-right: 1px solid var(--mr-border) !important;
+}}
+
+section[data-testid="stSidebar"] > div:first-child {{
+    padding-top: 0.9rem;
 }}
 
 section[data-testid="stSidebar"] * {{
     color: var(--mr-text);
 }}
 
-section[data-testid="stSidebar"] .stRadio > div {{
-    gap: 0.25rem;
+section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button {{
+    color: var(--mr-text-muted) !important;
+    border-radius: 0.45rem !important;
 }}
 
-section[data-testid="stSidebar"] .stRadio label {{
-    padding: 0.45rem 0.65rem;
-    border-radius: 0.45rem;
+section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button:hover {{
+    background-color: var(--mr-surface-alt) !important;
+    color: var(--mr-text) !important;
+}}
+
+.mr-brand-block {{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+    padding: 0.15rem 0.15rem 0.55rem 0.15rem;
+}}
+
+.mr-brand-name {{
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--mr-text);
+    line-height: 1.2;
+}}
+
+.mr-brand-sub {{
+    font-size: 0.78rem;
+    color: var(--mr-text-muted);
+    line-height: 1.35;
+}}
+
+.mr-sidebar-account {{
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    padding: 0.55rem 0.72rem;
+    margin: 0.2rem 0 0.55rem 0;
+    border-radius: 0.55rem;
+    background-color: var(--mr-surface);
+    border: 1px solid var(--mr-border);
+}}
+
+.mr-sidebar-account-name {{
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--mr-text);
+    line-height: 1.3;
+}}
+
+.mr-sidebar-account-handle {{
+    font-size: 0.76rem;
+    color: var(--mr-text-muted);
+    line-height: 1.25;
+}}
+
+.mr-sidebar-note {{
+    font-size: 0.82rem;
+    line-height: 1.48;
+    color: var(--mr-text-secondary);
+    padding: 0.55rem 0.1rem 0.35rem 0.1rem;
+}}
+
+.mr-sidebar-nav-marker,
+.mr-auth-mode-marker {{
+    display: none;
+    height: 0;
+    margin: 0;
+    padding: 0;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker),
+[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) {{
+    display: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] {{
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label {{
+    position: relative;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.65rem;
+    min-height: 36px;
+    padding: 0.42rem 0.75rem 0.42rem 0.82rem !important;
+    margin: 0 !important;
+    border-radius: 0.5rem;
     border: 1px solid transparent;
-    transition: background-color 150ms ease, border-color 150ms ease;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }}
 
-section[data-testid="stSidebar"] .stRadio label:hover {{
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label > div:first-child {{
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label::before {{
+    content: "";
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    background-color: var(--mr-text-muted);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    transition: background-color 150ms ease;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(1)::before {{
+    -webkit-mask-image: url("{nav_masks[1]}");
+    mask-image: url("{nav_masks[1]}");
+}}
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(2)::before {{
+    -webkit-mask-image: url("{nav_masks[2]}");
+    mask-image: url("{nav_masks[2]}");
+}}
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(3)::before {{
+    -webkit-mask-image: url("{nav_masks[3]}");
+    mask-image: url("{nav_masks[3]}");
+}}
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(4)::before {{
+    -webkit-mask-image: url("{nav_masks[4]}");
+    mask-image: url("{nav_masks[4]}");
+}}
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(5)::before {{
+    -webkit-mask-image: url("{nav_masks[5]}");
+    mask-image: url("{nav_masks[5]}");
+}}
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(6)::before {{
+    -webkit-mask-image: url("{nav_masks[6]}");
+    mask-image: url("{nav_masks[6]}");
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label p {{
+    font-size: 0.875rem !important;
+    font-weight: 500 !important;
+    color: var(--mr-text-secondary) !important;
+    line-height: 1.3 !important;
+    margin: 0 !important;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:hover {{
+    background-color: var(--mr-surface-alt) !important;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:hover p {{
+    color: var(--mr-text) !important;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked) {{
+    background-color: var(--mr-surface) !important;
+    border-color: var(--mr-border) !important;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked)::after {{
+    content: "";
+    position: absolute;
+    left: 0.2rem;
+    top: 0.45rem;
+    bottom: 0.45rem;
+    width: 2.5px;
+    border-radius: 999px;
+    background-color: var(--mr-accent);
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked)::before {{
+    background-color: var(--mr-accent);
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked) p {{
+    color: var(--mr-text) !important;
+    font-weight: 600 !important;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:focus-visible) {{
+    outline: 2px solid var(--mr-accent);
+    outline-offset: 2px;
+}}
+
+/* Segmented auth mode control */
+[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] {{
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.3rem;
+    padding: 0.28rem;
     background-color: var(--mr-surface-alt);
-    border-color: var(--mr-border);
+    border: 1px solid var(--mr-border);
+    border-radius: 0.6rem;
+    margin-bottom: 0.6rem;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label {{
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 !important;
+    padding: 0.48rem 0.75rem !important;
+    border-radius: 0.42rem;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label > div:first-child {{
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label p {{
+    font-size: 0.88rem !important;
+    font-weight: 500 !important;
+    color: var(--mr-text-secondary) !important;
+    margin: 0 !important;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked) {{
+    background-color: var(--mr-surface) !important;
+    border-color: var(--mr-border) !important;
+    box-shadow: var(--mr-shadow);
+}}
+
+[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked) p {{
+    color: var(--mr-text) !important;
+    font-weight: 600 !important;
 }}
 
 /* Metric cards */
@@ -299,14 +675,13 @@ div[data-testid="stMetric"] {{
     background-color: var(--mr-surface) !important;
     border: 1px solid var(--mr-border) !important;
     border-radius: 0.65rem;
-    padding: 0.85rem 1rem;
+    padding: 0.9rem 1.05rem;
     box-shadow: var(--mr-shadow);
-    transition: border-color 180ms ease, transform 180ms ease;
+    transition: border-color 150ms ease;
 }}
 
 div[data-testid="stMetric"]:hover {{
-    border-color: var(--mr-accent) !important;
-    transform: translateY(-1px);
+    border-color: var(--mr-border-strong) !important;
 }}
 
 div[data-testid="stMetricLabel"] p {{
@@ -321,14 +696,14 @@ div[data-testid="stMetricValue"] {{
     font-variant-numeric: tabular-nums;
 }}
 
-/* Buttons */
+/* Buttons (minimal color/border hover, no movement or bounce) */
 button[kind="primary"] {{
     background-color: var(--mr-accent) !important;
     color: var(--mr-accent-btn-text) !important;
     border: 1px solid var(--mr-accent) !important;
     border-radius: 0.5rem !important;
-    font-weight: 600 !important;
-    transition: background-color 160ms ease, transform 140ms ease, box-shadow 160ms ease !important;
+    font-weight: 500 !important;
+    transition: background-color 150ms ease, border-color 150ms ease !important;
 }}
 
 button[kind="primary"] p, button[kind="primary"] span {{
@@ -345,7 +720,6 @@ button[kind="secondary"] p, button[kind="secondary"] span {{
 button[kind="primary"]:hover:not(:disabled) {{
     background-color: var(--mr-accent-hover) !important;
     border-color: var(--mr-accent-hover) !important;
-    transform: translateY(-1px);
 }}
 
 button[kind="secondary"] {{
@@ -354,28 +728,68 @@ button[kind="secondary"] {{
     border: 1px solid var(--mr-border-strong) !important;
     border-radius: 0.5rem !important;
     font-weight: 500 !important;
-    transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease !important;
+    transition: background-color 150ms ease, border-color 150ms ease !important;
 }}
 
 button[kind="secondary"]:hover:not(:disabled) {{
     background-color: var(--mr-surface-alt) !important;
-    border-color: var(--mr-accent) !important;
-    transform: translateY(-1px);
+    border-color: var(--mr-text-muted) !important;
 }}
 
-/* Inputs, selectboxes, expanders, tabs */
+button:focus-visible {{
+    outline: 2px solid var(--mr-accent) !important;
+    outline-offset: 2px !important;
+}}
+
+/* Inputs, selectboxes, popovers, forms, expanders, tabs, tables */
 div[data-baseweb="select"] > div,
 div[data-baseweb="input"] > div,
 div[data-baseweb="base-input"] > div {{
     background-color: var(--mr-surface) !important;
     border-color: var(--mr-border-strong) !important;
     color: var(--mr-text) !important;
-    border-radius: 0.45rem !important;
+    border-radius: 0.48rem !important;
 }}
 
 div[data-baseweb="select"] span,
-div[data-baseweb="input"] input {{
+div[data-baseweb="input"] input,
+div[data-baseweb="base-input"] input,
+textarea {{
     color: var(--mr-text) !important;
+}}
+
+div[data-baseweb="popover"],
+div[data-baseweb="menu"],
+ul[role="listbox"] {{
+    background-color: var(--mr-surface) !important;
+    border: 1px solid var(--mr-border) !important;
+    color: var(--mr-text) !important;
+    box-shadow: var(--mr-shadow) !important;
+}}
+
+li[role="option"] {{
+    color: var(--mr-text) !important;
+    background-color: transparent !important;
+}}
+
+li[role="option"]:hover,
+li[role="option"][aria-selected="true"] {{
+    background-color: var(--mr-surface-alt) !important;
+    color: var(--mr-text) !important;
+}}
+
+span[data-baseweb="tag"] {{
+    background-color: var(--mr-surface-alt) !important;
+    border: 1px solid var(--mr-border-strong) !important;
+    color: var(--mr-text) !important;
+}}
+
+div[data-testid="stForm"] {{
+    background-color: var(--mr-surface) !important;
+    border: 1px solid var(--mr-border) !important;
+    border-radius: 0.72rem !important;
+    padding: 1.25rem !important;
+    box-shadow: var(--mr-shadow);
 }}
 
 div[data-testid="stExpander"] {{
@@ -387,7 +801,39 @@ div[data-testid="stExpander"] {{
 div[data-testid="stFileUploaderDropzone"] {{
     background-color: var(--mr-surface) !important;
     border: 1px dashed var(--mr-border-strong) !important;
+    border-radius: 0.65rem !important;
+}}
+
+div[data-testid="stAlert"] {{
     border-radius: 0.6rem !important;
+    border: 1px solid var(--mr-border) !important;
+    background-color: var(--mr-surface) !important;
+    color: var(--mr-text) !important;
+}}
+
+div[data-testid="stDataFrame"],
+div[data-testid="stTable"] {{
+    border: 1px solid var(--mr-border) !important;
+    border-radius: 0.6rem !important;
+    overflow: hidden;
+    background-color: var(--mr-surface) !important;
+}}
+
+div[data-testid="stTable"] table {{
+    background-color: var(--mr-surface) !important;
+    color: var(--mr-text) !important;
+}}
+
+div[data-testid="stTable"] th {{
+    background-color: var(--mr-surface-alt) !important;
+    color: var(--mr-text) !important;
+    border-bottom: 1px solid var(--mr-border) !important;
+}}
+
+div[data-testid="stTable"] td {{
+    background-color: var(--mr-surface) !important;
+    color: var(--mr-text-secondary) !important;
+    border-bottom: 1px solid var(--mr-border) !important;
 }}
 
 button[data-baseweb="tab"] {{
@@ -405,109 +851,389 @@ div[data-testid="stProgress"] > div > div > div > div {{
     background-color: var(--mr-accent) !important;
 }}
 
-/* Custom Lab Components */
-.mr-brand-block {{
-    display: flex;
+/* Landing page & dedicated authentication view */
+.mr-landing-hero {{
+    display: grid;
+    grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.92fr);
+    gap: 2.25rem;
     align-items: center;
-    gap: 0.65rem;
-    padding: 0.25rem 0 0.5rem 0;
+    padding: 1.5rem 0 1.25rem 0;
 }}
 
-.mr-brand-mark {{
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    background-color: var(--mr-accent-soft);
-    border: 1px solid var(--mr-accent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--mr-accent);
-}}
-
-.mr-brand-name {{
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--mr-text);
-    line-height: 1.15;
-}}
-
-.mr-brand-sub {{
-    font-size: 0.76rem;
+.mr-hero-kicker {{
+    font-size: 0.82rem;
+    font-weight: 500;
     color: var(--mr-text-muted);
+    margin: 0 0 0.55rem 0;
 }}
 
-.mr-hero {{
+.mr-hero-title {{
+    margin: 0;
+    font-size: clamp(1.85rem, 2.8vw, 2.45rem);
+    font-weight: 600;
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    color: var(--mr-text);
+}}
+
+.mr-hero-lead {{
+    margin: 0.9rem 0 0 0;
+    font-size: 1.02rem;
+    line-height: 1.62;
+    color: var(--mr-text-secondary);
+    max-width: 58ch;
+}}
+
+.mr-hero-panel {{
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-left: 5px solid var(--mr-accent);
     border-radius: 0.75rem;
-    padding: 1.35rem 1.6rem;
+    padding: 1.25rem 1.35rem;
     box-shadow: var(--mr-shadow);
-    margin-bottom: 1.25rem;
-    transition: border-color 180ms ease;
 }}
 
-.mr-hero-top {{
+.mr-hero-panel-head {{
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--mr-text);
+    padding-bottom: 0.72rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--mr-border);
+}}
+
+.mr-hero-panel-list {{
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
+    flex-direction: column;
+    gap: 0.75rem;
 }}
 
-.mr-eyebrow {{
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.76rem;
-    font-weight: 500;
-    color: var(--mr-accent);
-    background-color: var(--mr-accent-soft);
-    padding: 0.22rem 0.6rem;
-    border-radius: 999px;
+.mr-hero-panel-item {{
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
 }}
 
-.mr-live-dot {{
+.mr-hero-panel-dot {{
     width: 7px;
     height: 7px;
     border-radius: 50%;
     background-color: var(--mr-accent);
-    animation: mrDotLive 2.2s ease-in-out infinite;
+    margin-top: 0.48rem;
+    flex-shrink: 0;
 }}
 
-.mr-hero h1 {{
+.mr-hero-panel-label {{
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--mr-text);
+    line-height: 1.35;
+}}
+
+.mr-hero-panel-note {{
+    font-size: 0.82rem;
+    color: var(--mr-text-muted);
+    line-height: 1.45;
+    margin-top: 0.12rem;
+}}
+
+.mr-pillars-grid {{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.35rem;
+    margin: 1.35rem 0 1.6rem 0;
+}}
+
+.mr-pillar-item {{
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--mr-border);
+}}
+
+.mr-pillar-head {{
+    display: flex;
+    align-items: center;
+    gap: 0.48rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--mr-text);
+    margin-bottom: 0.35rem;
+}}
+
+.mr-pillar-desc {{
+    font-size: 0.85rem;
+    line-height: 1.52;
+    color: var(--mr-text-secondary);
     margin: 0;
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: var(--mr-text) !important;
+}}
+
+.mr-safety-grid {{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    padding: 1.15rem 1.35rem;
+    background-color: var(--mr-surface-alt);
+    border-radius: 0.75rem;
+    margin: 0.5rem 0 1.75rem 0;
+}}
+
+.mr-safety-item h4 {{
+    margin: 0 0 0.35rem 0;
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--mr-text);
+}}
+
+.mr-safety-item p {{
+    margin: 0;
+    font-size: 0.87rem;
+    line-height: 1.55;
+    color: var(--mr-text-secondary);
+}}
+
+/* Six-step workflow with purposeful visual hierarchy */
+.mr-wf-rail {{
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.65rem;
+    position: relative;
+    margin: 0.75rem 0 1.5rem 0;
+    padding: 0.85rem 1rem;
+    background-color: var(--mr-surface);
+    border: 1px solid var(--mr-border);
+    border-radius: 0.72rem;
+}}
+
+.mr-wf-rail-node {{
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    position: relative;
+    padding-right: 0.5rem;
+}}
+
+.mr-wf-rail-num {{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--mr-accent);
+    font-weight: 500;
+}}
+
+.mr-wf-rail-name {{
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--mr-text);
     line-height: 1.25;
 }}
 
-.mr-hero p {{
-    margin: 0.45rem 0 0 0;
-    color: var(--mr-text-secondary) !important;
-    font-size: 0.96rem;
-    line-height: 1.5;
-    max-width: 76ch;
+.mr-wf-acts {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.45rem;
+    margin: 0.35rem 0 1.75rem 0;
 }}
 
+.mr-wf-act {{
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}}
+
+.mr-wf-act-head {{
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid var(--mr-border-strong);
+}}
+
+.mr-wf-act-tag {{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--mr-text-muted);
+}}
+
+.mr-wf-act-title {{
+    display: flex;
+    align-items: center;
+    gap: 0.48rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--mr-text);
+    margin-top: 0.18rem;
+}}
+
+.mr-wf-act-steps {{
+    display: flex;
+    flex-direction: column;
+    gap: 0.95rem;
+    padding-left: 0.9rem;
+    border-left: 1.5px solid var(--mr-border);
+}}
+
+.mr-wf-step-row {{
+    position: relative;
+}}
+
+.mr-wf-step-row::before {{
+    content: "";
+    position: absolute;
+    left: -1.16rem;
+    top: 0.42rem;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: var(--mr-accent);
+    border: 2px solid var(--mr-bg);
+}}
+
+.mr-wf-step-num {{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.74rem;
+    color: var(--mr-text-muted);
+}}
+
+.mr-wf-step-title {{
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--mr-text);
+    margin: 0.12rem 0 0.24rem 0;
+}}
+
+.mr-wf-step-desc {{
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.52;
+    color: var(--mr-text-secondary);
+}}
+
+.mr-problems-strip {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.35rem;
+    margin: 0.75rem 0 1.4rem 0;
+}}
+
+.mr-problem-item {{
+    padding: 0.15rem 0 0.15rem 0.95rem;
+    border-left: 2px solid var(--mr-border-strong);
+}}
+
+.mr-problem-title {{
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--mr-text);
+    margin-bottom: 0.26rem;
+}}
+
+.mr-problem-desc {{
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--mr-text-secondary);
+}}
+
+.mr-cta-band {{
+    background-color: var(--mr-surface);
+    border: 1px solid var(--mr-border);
+    border-radius: 0.75rem;
+    padding: 1.45rem 1.65rem;
+    margin: 1.1rem 0 0.5rem 0;
+    box-shadow: var(--mr-shadow);
+}}
+
+.mr-cta-title {{
+    margin: 0;
+    font-size: 1.18rem;
+    font-weight: 600;
+    color: var(--mr-text);
+}}
+
+.mr-cta-sub {{
+    margin: 0.3rem 0 0 0;
+    font-size: 0.9rem;
+    color: var(--mr-text-secondary);
+    line-height: 1.5;
+}}
+
+.mr-auth-header {{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.55rem;
+    margin: 0.75rem 0 1.1rem 0;
+}}
+
+.mr-auth-title {{
+    margin: 0;
+    font-size: 1.42rem;
+    font-weight: 600;
+    color: var(--mr-text);
+}}
+
+.mr-auth-sub {{
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--mr-text-muted);
+    max-width: 44ch;
+    line-height: 1.48;
+}}
+
+.mr-signed-in-chip {{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.82rem;
+    color: var(--mr-text-secondary);
+    background-color: var(--mr-surface);
+    border: 1px solid var(--mr-border);
+    border-radius: 999px;
+    padding: 0.28rem 0.72rem;
+}}
+
+.mr-signed-in-dot {{
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: var(--mr-ok);
+}}
+
+@media (max-width: 1024px) {{
+    .mr-landing-hero {{
+        grid-template-columns: 1fr;
+        gap: 1.35rem;
+    }}
+    .mr-pillars-grid {{
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }}
+    .mr-wf-rail {{
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }}
+    .mr-wf-acts,
+    .mr-problems-strip {{
+        grid-template-columns: 1fr;
+    }}
+}}
+
+@media (max-width: 640px) {{
+    .mr-pillars-grid,
+    .mr-safety-grid,
+    .mr-wf-rail {{
+        grid-template-columns: 1fr;
+    }}
+}}
+
+/* Core reusable lab components */
 .mr-page-header {{
     display: flex;
     align-items: flex-start;
     gap: 0.85rem;
-    padding-bottom: 0.85rem;
-    margin-bottom: 1rem;
+    padding-bottom: 0.9rem;
+    margin-bottom: 1.15rem;
     border-bottom: 1px solid var(--mr-border);
 }}
 
 .mr-page-icon {{
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    background-color: var(--mr-accent-soft);
+    width: 38px;
+    height: 38px;
+    border-radius: 0.55rem;
+    background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
     color: var(--mr-accent);
     display: flex;
@@ -518,27 +1244,28 @@ div[data-testid="stProgress"] > div > div > div > div {{
 }}
 
 .mr-page-title {{
-    font-size: 1.55rem;
-    font-weight: 700;
+    font-size: 1.48rem;
+    font-weight: 600;
     color: var(--mr-text);
     margin: 0;
-    line-height: 1.2;
+    line-height: 1.22;
 }}
 
 .mr-page-sub {{
     color: var(--mr-text-muted);
     font-size: 0.92rem;
     margin: 0.25rem 0 0 0;
+    line-height: 1.48;
 }}
 
 .mr-section-title {{
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    font-size: 1.08rem;
+    font-size: 1.05rem;
     font-weight: 600;
     color: var(--mr-text);
-    margin: 1.15rem 0 0.6rem 0;
+    margin: 1.25rem 0 0.65rem 0;
 }}
 
 .mr-card {{
@@ -547,18 +1274,17 @@ div[data-testid="stProgress"] > div > div > div > div {{
     border-radius: 0.65rem;
     padding: 1rem 1.15rem;
     box-shadow: var(--mr-shadow);
-    transition: border-color 180ms ease, transform 180ms ease;
+    transition: border-color 150ms ease;
 }}
 
 .mr-card:hover {{
     border-color: var(--mr-border-strong);
-    transform: translateY(-1px);
 }}
 
 .mr-callout {{
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-left: 4px solid var(--mr-accent);
+    border-left: 3px solid var(--mr-accent);
     border-radius: 0.55rem;
     padding: 0.95rem 1.15rem;
     margin: 0.75rem 0;
@@ -580,34 +1306,17 @@ div[data-testid="stProgress"] > div > div > div > div {{
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.24rem 0.65rem;
+    padding: 0.2rem 0.6rem;
     border-radius: 999px;
     font-size: 0.78rem;
-    font-weight: 600;
+    font-weight: 500;
     font-family: 'Inter', sans-serif;
 }}
 
-.mr-pill-ok {{ background-color: var(--mr-ok-soft); color: var(--mr-ok); border: 1px solid var(--mr-ok); }}
-.mr-pill-warn {{ background-color: var(--mr-warn-soft); color: var(--mr-warn); border: 1px solid var(--mr-warn); }}
-.mr-pill-err {{ background-color: var(--mr-danger-soft); color: var(--mr-danger); border: 1px solid var(--mr-danger); }}
-.mr-pill-info {{ background-color: var(--mr-info-soft); color: var(--mr-info); border: 1px solid var(--mr-info); }}
-
-.mr-sidebar-status {{
-    background-color: var(--mr-surface);
-    border: 1px solid var(--mr-border);
-    border-radius: 0.55rem;
-    padding: 0.7rem 0.85rem;
-    margin-bottom: 0.55rem;
-    font-size: 0.84rem;
-}}
-
-.mr-sidebar-status-row {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem;
-    margin-bottom: 0.2rem;
-}}
+.mr-pill-ok {{ background-color: var(--mr-ok-soft); color: var(--mr-ok); border: 1px solid var(--mr-border); }}
+.mr-pill-warn {{ background-color: var(--mr-warn-soft); color: var(--mr-warn); border: 1px solid var(--mr-border); }}
+.mr-pill-err {{ background-color: var(--mr-danger-soft); color: var(--mr-danger); border: 1px solid var(--mr-border); }}
+.mr-pill-info {{ background-color: var(--mr-info-soft); color: var(--mr-info); border: 1px solid var(--mr-border); }}
 
 .mr-mono-chip {{
     font-family: 'JetBrains Mono', monospace;
@@ -615,34 +1324,33 @@ div[data-testid="stProgress"] > div > div > div > div {{
     color: var(--mr-text-muted);
     background-color: var(--mr-surface-alt);
     border: 1px solid var(--mr-border);
-    padding: 0.1rem 0.4rem;
-    border-radius: 0.3rem;
+    padding: 0.14rem 0.48rem;
+    border-radius: 0.35rem;
 }}
 
-/* Animated 6-step replay pipeline */
-.mr-pipeline-wrap {{
+.mr-auth-banner {{
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-radius: 0.75rem;
-    padding: 1.15rem 1.1rem;
+    border-radius: 0.65rem;
+    padding: 0.95rem 1.15rem;
     box-shadow: var(--mr-shadow);
+    margin-bottom: 0.85rem;
+}}
+
+/* Legacy animated pipeline & walkthrough compatibility */
+.mr-pipeline-wrap {{
+    background-color: var(--mr-surface-alt);
+    border-radius: 0.75rem;
+    padding: 1.05rem 1rem;
     margin: 0.5rem 0 1.25rem 0;
 }}
 
 .mr-pipeline-track {{
-    height: 3px;
+    height: 2px;
     width: 100%;
     border-radius: 999px;
-    margin-bottom: 1rem;
-    background: linear-gradient(
-        90deg,
-        var(--mr-border) 0%,
-        var(--mr-accent) 35%,
-        var(--mr-info) 65%,
-        var(--mr-border) 100%
-    );
-    background-size: 200% 100%;
-    animation: mrFlowTrack 4.5s linear infinite;
+    margin-bottom: 0.95rem;
+    background-color: var(--mr-border-strong);
 }}
 
 .mr-pipeline-grid {{
@@ -651,50 +1359,24 @@ div[data-testid="stProgress"] > div > div > div > div {{
     gap: 0.65rem;
 }}
 
-@media (max-width: 1024px) {{
-    .mr-pipeline-grid {{
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }}
-}}
-
-@media (max-width: 580px) {{
-    .mr-pipeline-grid {{
-        grid-template-columns: 1fr;
-    }}
-}}
-
 .mr-stage-card {{
-    background-color: var(--mr-surface-alt);
+    background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-top: 3px solid var(--mr-border-strong);
-    border-radius: 0.55rem;
-    padding: 0.85rem 0.8rem;
-    transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease;
-    animation: mrFadeSlideUp 360ms ease both;
+    border-radius: 0.58rem;
+    padding: 0.85rem 0.82rem;
+    transition: border-color 150ms ease;
 }}
-
-.mr-stage-card:nth-child(1) {{ animation-delay: 20ms; }}
-.mr-stage-card:nth-child(2) {{ animation-delay: 60ms; }}
-.mr-stage-card:nth-child(3) {{ animation-delay: 100ms; }}
-.mr-stage-card:nth-child(4) {{ animation-delay: 140ms; }}
-.mr-stage-card:nth-child(5) {{ animation-delay: 180ms; }}
-.mr-stage-card:nth-child(6) {{ animation-delay: 220ms; }}
 
 .mr-stage-card:hover {{
-    transform: translateY(-2px);
-    border-color: var(--mr-accent);
+    border-color: var(--mr-border-strong);
 }}
 
 .mr-stage-card.is-complete {{
-    background-color: var(--mr-surface);
-    border-top-color: var(--mr-ok);
     border-color: var(--mr-border-strong);
 }}
 
 .mr-stage-card.is-active {{
-    background-color: var(--mr-surface);
-    border-top-color: var(--mr-info);
-    border-color: var(--mr-info);
+    border-color: var(--mr-accent);
 }}
 
 .mr-stage-head {{
@@ -707,16 +1389,16 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-stage-num {{
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.74rem;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--mr-accent);
 }}
 
 .mr-stage-badge {{
-    font-size: 0.68rem;
-    font-weight: 600;
-    padding: 0.1rem 0.42rem;
+    font-size: 0.7rem;
+    font-weight: 500;
+    padding: 0.1rem 0.44rem;
     border-radius: 999px;
-    background-color: var(--mr-surface);
+    background-color: var(--mr-surface-alt);
     color: var(--mr-text-muted);
     border: 1px solid var(--mr-border);
 }}
@@ -724,13 +1406,11 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .is-complete .mr-stage-badge {{
     background-color: var(--mr-ok-soft);
     color: var(--mr-ok);
-    border-color: var(--mr-ok);
 }}
 
 .is-active .mr-stage-badge {{
     background-color: var(--mr-info-soft);
     color: var(--mr-info);
-    border-color: var(--mr-info);
 }}
 
 .mr-stage-title {{
@@ -745,22 +1425,15 @@ div[data-testid="stProgress"] > div > div > div > div {{
 
 .mr-stage-desc {{
     color: var(--mr-text-secondary);
-    font-size: 0.8rem;
-    line-height: 1.4;
+    font-size: 0.82rem;
+    line-height: 1.45;
 }}
 
-/* Walkthrough comparison strip */
 .mr-walk-grid {{
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.75rem;
     margin-top: 0.5rem;
-}}
-
-@media (max-width: 900px) {{
-    .mr-walk-grid {{
-        grid-template-columns: 1fr;
-    }}
 }}
 
 .mr-walk-step {{
@@ -778,252 +1451,37 @@ div[data-testid="stProgress"] > div > div > div > div {{
 }}
 
 .mr-walk-val {{
-    font-size: 0.98rem;
+    font-size: 0.96rem;
     font-weight: 600;
     color: var(--mr-text);
     margin-bottom: 0.25rem;
 }}
 
 .mr-walk-note {{
-    font-size: 0.8rem;
-    color: var(--mr-text-secondary);
-    line-height: 1.4;
-}}
-
-/* Overview hierarchical step-wise solution layout */
-.mr-hier-wrap {{
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    margin-bottom: 1.25rem;
-}}
-
-.mr-hier-stem {{
-    width: 2px;
-    height: 18px;
-    background-color: var(--mr-accent);
-    margin: 0 auto;
-}}
-
-.mr-hier-why-grid {{
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.85rem;
-    padding-top: 0.85rem;
-    border-top: 2px solid var(--mr-border-strong);
-}}
-
-.mr-hier-why-card {{
-    position: relative;
-    background-color: var(--mr-surface);
-    border: 1px solid var(--mr-border);
-    border-radius: 0.65rem;
-    padding: 0.9rem 1.05rem;
-    box-shadow: var(--mr-shadow);
-}}
-
-.mr-hier-why-card::before {{
-    content: "";
-    position: absolute;
-    top: -0.85rem;
-    left: 50%;
-    width: 2px;
-    height: 0.85rem;
-    background-color: var(--mr-border-strong);
-}}
-
-.mr-hier-branches {{
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.9rem;
-    padding-top: 0.95rem;
-    border-top: 2px solid var(--mr-accent);
-}}
-
-.mr-hier-phase {{
-    position: relative;
-    background-color: var(--mr-surface);
-    border: 1px solid var(--mr-border);
-    border-top: 3px solid var(--mr-accent);
-    border-radius: 0.65rem;
-    padding: 1rem 1.05rem;
-    box-shadow: var(--mr-shadow);
-}}
-
-.mr-hier-phase::before {{
-    content: "";
-    position: absolute;
-    top: -0.95rem;
-    left: 50%;
-    width: 2px;
-    height: 0.95rem;
-    background-color: var(--mr-accent);
-}}
-
-.mr-hier-phase-head {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.4rem;
-}}
-
-.mr-hier-phase-tag {{
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: var(--mr-accent);
-}}
-
-.mr-hier-slide {{
-    font-size: 0.72rem;
-    font-weight: 500;
-    color: var(--mr-text-muted);
-    background-color: var(--mr-surface-alt);
-    border: 1px solid var(--mr-border);
-    padding: 0.1rem 0.45rem;
-    border-radius: 999px;
-}}
-
-.mr-hier-phase-title {{
-    display: flex;
-    align-items: center;
-    gap: 0.42rem;
-    font-size: 0.98rem;
-    font-weight: 600;
-    color: var(--mr-text);
-    margin-bottom: 0.75rem;
-}}
-
-.mr-hier-children {{
-    margin-left: 0.45rem;
-    padding-left: 0.95rem;
-    border-left: 2px solid var(--mr-border-strong);
-    display: flex;
-    flex-direction: column;
-    gap: 0.7rem;
-}}
-
-.mr-hier-step {{
-    position: relative;
-    background-color: var(--mr-surface-alt);
-    border: 1px solid var(--mr-border);
-    border-radius: 0.55rem;
-    padding: 0.72rem 0.85rem;
-}}
-
-.mr-hier-step::before {{
-    content: "";
-    position: absolute;
-    left: -0.95rem;
-    top: 0.95rem;
-    width: 0.85rem;
-    height: 2px;
-    background-color: var(--mr-border-strong);
-}}
-
-.mr-hier-step-title {{
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: var(--mr-text);
-    margin-bottom: 0.25rem;
-}}
-
-.mr-hier-step-desc {{
     font-size: 0.82rem;
     color: var(--mr-text-secondary);
     line-height: 1.45;
-    margin: 0;
 }}
 
 @media (max-width: 1024px) {{
-    .mr-hier-branches {{
-        grid-template-columns: 1fr;
-        border-top: none;
-        padding-top: 0;
-    }}
-    .mr-hier-phase::before {{
-        display: none;
-    }}
-}}
-
-@media (max-width: 640px) {{
-    .mr-hier-why-grid {{
-        grid-template-columns: 1fr;
-        border-top: none;
-        padding-top: 0;
-    }}
-}}
-
-/* Home landing page grids & auth panel */
-.mr-feature-grid {{
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.85rem;
-    margin: 0.9rem 0 1.15rem 0;
-}}
-
-.mr-failure-grid {{
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.85rem;
-    margin: 0.65rem 0 1.25rem 0;
-}}
-
-.mr-feature-card {{
-    background-color: var(--mr-surface);
-    border: 1px solid var(--mr-border);
-    border-radius: 0.65rem;
-    padding: 0.95rem 1.05rem;
-    box-shadow: var(--mr-shadow);
-}}
-
-.mr-feature-head {{
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-size: 0.94rem;
-    font-weight: 600;
-    color: var(--mr-text);
-    margin-bottom: 0.35rem;
-}}
-
-.mr-feature-desc {{
-    font-size: 0.83rem;
-    color: var(--mr-text-secondary);
-    line-height: 1.48;
-    margin: 0;
-}}
-
-.mr-auth-banner {{
-    background-color: var(--mr-surface);
-    border: 1px solid var(--mr-border);
-    border-left: 4px solid var(--mr-accent);
-    border-radius: 0.65rem;
-    padding: 1rem 1.2rem;
-    box-shadow: var(--mr-shadow);
-    margin-bottom: 0.85rem;
-}}
-
-@media (max-width: 1024px) {{
-    .mr-feature-grid {{
+    .mr-pipeline-grid {{
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }}
-    .mr-failure-grid {{
+}}
+
+@media (max-width: 900px) {{
+    .mr-walk-grid {{
         grid-template-columns: 1fr;
     }}
 }}
 
-@media (max-width: 640px) {{
-    .mr-feature-grid {{
+@media (max-width: 580px) {{
+    .mr-pipeline-grid {{
         grid-template-columns: 1fr;
-    }}
-    .mr-hier-why-card::before {{
-        display: none;
     }}
 }}
 
-/* Baseline Model & Validation Policy results metric cards */
+/* Baseline Model, Splits & Generalization (open surface groups, quiet cards) */
 .mr-bm-section {{
     display: flex;
     flex-direction: column;
@@ -1033,8 +1491,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
 
 .mr-bm-group {{
     background-color: var(--mr-surface-alt);
-    border: 1px solid var(--mr-border);
-    border-radius: 0.7rem;
+    border-radius: 0.72rem;
     padding: 1rem 1.1rem 1.1rem 1.1rem;
 }}
 
@@ -1048,20 +1505,19 @@ div[data-testid="stProgress"] > div > div > div > div {{
 }}
 
 .mr-bm-group-title {{
-    font-size: 0.98rem;
-    font-weight: 700;
+    font-size: 0.96rem;
+    font-weight: 600;
     color: var(--mr-text);
-    letter-spacing: -0.01em;
 }}
 
 .mr-bm-group-meta {{
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--mr-text-secondary);
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    padding: 0.16rem 0.55rem;
+    padding: 0.14rem 0.55rem;
     border-radius: 999px;
 }}
 
@@ -1074,8 +1530,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-bm-card {{
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-top: 3px solid var(--mr-accent);
-    border-radius: 0.6rem;
+    border-radius: 0.62rem;
     padding: 1rem 1.05rem;
     box-shadow: var(--mr-shadow);
     display: flex;
@@ -1084,10 +1539,9 @@ div[data-testid="stProgress"] > div > div > div > div {{
 }}
 
 .mr-bm-label {{
-    font-size: 0.79rem;
-    font-weight: 600;
-    color: var(--mr-text-secondary);
-    letter-spacing: 0.02em;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--mr-text-muted);
 }}
 
 .mr-bm-value-row {{
@@ -1098,55 +1552,47 @@ div[data-testid="stProgress"] > div > div > div > div {{
 }}
 
 .mr-bm-value {{
-    font-size: clamp(1.08rem, 1.35vw, 1.36rem);
-    font-weight: 700;
+    font-size: clamp(1.08rem, 1.3vw, 1.32rem);
+    font-weight: 600;
     color: var(--mr-text);
     font-variant-numeric: tabular-nums;
-    line-height: 1.22;
-    white-space: nowrap;
+    line-height: 1.25;
 }}
 
 .mr-bm-unit {{
     font-size: 0.84rem;
-    font-weight: 600;
-    color: var(--mr-accent);
+    font-weight: 500;
+    color: var(--mr-text-muted);
 }}
 
 .mr-bm-pill {{
     display: inline-flex;
     align-items: center;
     font-size: 0.77rem;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--mr-accent);
     background-color: var(--mr-accent-soft);
-    border: 1px solid var(--mr-accent);
-    padding: 0.14rem 0.55rem;
+    border: 1px solid var(--mr-border);
+    padding: 0.12rem 0.52rem;
     border-radius: 999px;
     white-space: nowrap;
     flex-shrink: 0;
 }}
 
 .mr-bm-desc {{
-    margin: 0.18rem 0 0 0;
-    font-size: 0.82rem;
-    line-height: 1.48;
+    margin: 0.15rem 0 0 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
     color: var(--mr-text-secondary);
 }}
 
-@media (max-width: 760px) {{
-    .mr-bm-grid, .mr-split-grid, .mr-gen-gaps {{
-        grid-template-columns: 1fr;
-    }}
-}}
-
-/* Frozen baseline status banner */
 .mr-frozen-banner {{
-    background-color: var(--mr-accent-soft);
-    border: 1px solid var(--mr-accent);
-    border-left: 4px solid var(--mr-accent);
-    border-radius: 0.6rem;
-    padding: 0.78rem 1rem;
-    margin: 0.35rem 0 1rem 0;
+    background-color: var(--mr-surface);
+    border: 1px solid var(--mr-border);
+    border-left: 3px solid var(--mr-accent);
+    border-radius: 0.62rem;
+    padding: 0.82rem 1.05rem;
+    margin: 0.4rem 0 1.05rem 0;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -1165,33 +1611,31 @@ div[data-testid="stProgress"] > div > div > div > div {{
     align-items: center;
     gap: 0.42rem;
     font-size: 0.92rem;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--mr-text);
 }}
 
 .mr-frozen-badge {{
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--mr-accent);
-    background-color: var(--mr-surface);
-    border: 1px solid var(--mr-accent);
-    padding: 0.14rem 0.52rem;
+    font-size: 0.73rem;
+    font-weight: 500;
+    color: var(--mr-text-secondary);
+    background-color: var(--mr-surface-alt);
+    border: 1px solid var(--mr-border);
+    padding: 0.12rem 0.52rem;
     border-radius: 999px;
 }}
 
 .mr-frozen-desc {{
     margin: 0;
-    font-size: 0.83rem;
-    line-height: 1.48;
+    font-size: 0.85rem;
+    line-height: 1.5;
     color: var(--mr-text-secondary);
 }}
 
-/* How the rows are used */
 .mr-split-wrap {{
     background-color: var(--mr-surface-alt);
-    border: 1px solid var(--mr-border);
-    border-radius: 0.7rem;
+    border-radius: 0.72rem;
     padding: 1rem 1.1rem 1.1rem 1.1rem;
     margin: 0.45rem 0 1.25rem 0;
 }}
@@ -1199,7 +1643,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-split-bar {{
     display: flex;
     width: 100%;
-    height: 14px;
+    height: 10px;
     border-radius: 999px;
     overflow: hidden;
     background-color: var(--mr-border);
@@ -1226,8 +1670,8 @@ div[data-testid="stProgress"] > div > div > div > div {{
 }}
 
 .mr-split-dot {{
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     display: inline-block;
     flex-shrink: 0;
@@ -1242,17 +1686,13 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-split-card {{
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-top: 3px solid var(--mr-accent);
     border-radius: 0.6rem;
     padding: 0.9rem 1rem;
     box-shadow: var(--mr-shadow);
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.32rem;
 }}
-
-.mr-split-card.is-val {{ border-top-color: var(--mr-info); }}
-.mr-split-card.is-test {{ border-top-color: var(--mr-warn); }}
 
 .mr-split-card-head {{
     display: flex;
@@ -1264,17 +1704,17 @@ div[data-testid="stProgress"] > div > div > div > div {{
 
 .mr-split-card-title {{
     font-size: 0.9rem;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--mr-text);
 }}
 
 .mr-split-pct {{
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.78rem;
-    font-weight: 600;
+    font-size: 0.76rem;
+    font-weight: 500;
     color: var(--mr-accent);
     background-color: var(--mr-accent-soft);
-    border: 1px solid var(--mr-accent);
+    border: 1px solid var(--mr-border);
     padding: 0.1rem 0.48rem;
     border-radius: 999px;
     white-space: nowrap;
@@ -1284,32 +1724,28 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-split-card.is-val .mr-split-pct {{
     color: var(--mr-info);
     background-color: var(--mr-info-soft);
-    border-color: var(--mr-info);
 }}
 
 .mr-split-card.is-test .mr-split-pct {{
     color: var(--mr-warn);
     background-color: var(--mr-warn-soft);
-    border-color: var(--mr-warn);
 }}
 
 .mr-split-rows {{
-    font-size: 1.24rem;
-    font-weight: 700;
+    font-size: 1.2rem;
+    font-weight: 600;
     color: var(--mr-text);
     font-variant-numeric: tabular-nums;
 }}
 
 .mr-split-meta {{
-    font-size: 0.77rem;
+    font-size: 0.78rem;
     color: var(--mr-text-muted);
 }}
 
-/* Model Generalization Analysis */
 .mr-gen-wrap {{
     background-color: var(--mr-surface-alt);
-    border: 1px solid var(--mr-border);
-    border-radius: 0.7rem;
+    border-radius: 0.72rem;
     padding: 1rem 1.1rem 1.1rem 1.1rem;
     margin: 0.5rem 0 1.25rem 0;
     display: flex;
@@ -1319,7 +1755,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
 
 .mr-gen-table-wrap {{
     overflow-x: auto;
-    border-radius: 0.55rem;
+    border-radius: 0.58rem;
     border: 1px solid var(--mr-border);
     background-color: var(--mr-surface);
 }}
@@ -1327,7 +1763,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-gen-table {{
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.84rem;
+    font-size: 0.85rem;
 }}
 
 .mr-gen-table th {{
@@ -1364,7 +1800,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-gen-gap-card {{
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-radius: 0.58rem;
+    border-radius: 0.6rem;
     padding: 0.85rem 0.95rem;
     box-shadow: var(--mr-shadow);
 }}
@@ -1372,7 +1808,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-gen-indicator {{
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-left: 4px solid var(--mr-accent);
+    border-left: 3px solid var(--mr-ok);
     border-radius: 0.58rem;
     padding: 0.88rem 1rem;
 }}
@@ -1389,42 +1825,37 @@ div[data-testid="stProgress"] > div > div > div > div {{
     display: inline-flex;
     align-items: center;
     font-size: 0.78rem;
-    font-weight: 700;
+    font-weight: 600;
     padding: 0.14rem 0.55rem;
     border-radius: 999px;
     margin-bottom: 0.4rem;
     color: var(--mr-ok);
     background-color: var(--mr-ok-soft);
-    border: 1px solid var(--mr-ok);
+    border: 1px solid var(--mr-border);
 }}
 
 .mr-gen-indicator.is-warn .mr-gen-pill {{
     color: var(--mr-warn);
     background-color: var(--mr-warn-soft);
-    border-color: var(--mr-warn);
 }}
 
 .mr-gen-indicator.is-info .mr-gen-pill {{
     color: var(--mr-info);
     background-color: var(--mr-info-soft);
-    border-color: var(--mr-info);
 }}
 
 .mr-gen-note {{
     margin: 0.38rem 0 0 0;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     color: var(--mr-text-muted);
 }}
 
 .mr-chart-note, .mr-residual-note {{
-    background-color: var(--mr-surface);
-    border: 1px solid var(--mr-border);
-    border-left: 3px solid var(--mr-accent);
-    border-radius: 0.45rem;
-    padding: 0.48rem 0.78rem;
-    margin: 0.1rem 0 0.78rem 0;
-    font-size: 0.82rem;
-    line-height: 1.42;
+    border-left: 2px solid var(--mr-border-strong);
+    padding: 0.35rem 0 0.35rem 0.8rem;
+    margin: 0.15rem 0 0.9rem 0;
+    font-size: 0.86rem;
+    line-height: 1.5;
     color: var(--mr-text-secondary);
 }}
 
@@ -1446,12 +1877,12 @@ div[data-testid="stProgress"] > div > div > div > div {{
     margin-bottom: 0;
 }}
 
-/* Clean Profile dataset list row metadata & Dedicated Dataset Detail cards */
+/* Profile & Saved Reports */
 .mr-profile-meta-row {{
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-radius: 0.55rem;
-    padding: 0.55rem 0.85rem;
+    border-radius: 0.58rem;
+    padding: 0.55rem 0.88rem;
     min-height: 2.55rem;
     display: flex;
     align-items: center;
@@ -1461,7 +1892,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
 }}
 
 .mr-profile-date {{
-    font-size: 0.83rem;
+    font-size: 0.84rem;
     color: var(--mr-text-secondary);
 }}
 
@@ -1469,7 +1900,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.45rem;
+    gap: 0.42rem;
 }}
 
 .mr-detail-grid {{
@@ -1482,9 +1913,8 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-detail-card {{
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-top: 3px solid var(--mr-accent);
-    border-radius: 0.6rem;
-    padding: 0.88rem 1rem;
+    border-radius: 0.62rem;
+    padding: 0.9rem 1rem;
     box-shadow: var(--mr-shadow);
     display: flex;
     flex-direction: column;
@@ -1494,22 +1924,20 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-detail-card .mr-bm-value {{
     white-space: normal;
     overflow-wrap: anywhere;
-    font-size: clamp(1.0rem, 1.2vw, 1.24rem);
+    font-size: clamp(1rem, 1.18vw, 1.2rem);
 }}
 
 .mr-detail-val {{
     background-color: var(--mr-surface-alt);
-    border: 1px solid var(--mr-border);
-    border-left: 4px solid var(--mr-ok);
+    border-left: 3px solid var(--mr-ok);
     border-radius: 0.6rem;
-    padding: 0.85rem 1rem;
+    padding: 0.88rem 1.05rem;
     margin-bottom: 1rem;
 }}
 
-/* Inspect Saved Run Report responsive metric cards */
 .mr-report-grid {{
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 0.85rem;
     margin: 0.55rem 0 1.05rem 0;
 }}
@@ -1518,8 +1946,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
     min-width: 0;
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-top: 3px solid var(--mr-accent);
-    border-radius: 0.6rem;
+    border-radius: 0.62rem;
     padding: 0.95rem 1.05rem;
     box-shadow: var(--mr-shadow);
     display: flex;
@@ -1527,19 +1954,18 @@ div[data-testid="stProgress"] > div > div > div > div {{
     gap: 0.45rem;
 }}
 
-.mr-report-card-ok {{ border-top-color: var(--mr-ok); }}
-.mr-report-card-warn {{ border-top-color: var(--mr-warn); }}
-.mr-report-card-err {{ border-top-color: var(--mr-danger); }}
-.mr-report-card-info {{ border-top-color: var(--mr-info); }}
+.mr-report-card-ok {{ border-top: 2px solid var(--mr-ok); }}
+.mr-report-card-warn {{ border-top: 2px solid var(--mr-warn); }}
+.mr-report-card-err {{ border-top: 2px solid var(--mr-danger); }}
+.mr-report-card-info {{ border-top: 2px solid var(--mr-info); }}
 
 .mr-report-value {{
-    font-size: clamp(1.02rem, 1.25vw, 1.28rem);
-    font-weight: 700;
+    font-size: clamp(1.02rem, 1.2vw, 1.22rem);
+    font-weight: 600;
     color: var(--mr-text);
     line-height: 1.3;
     white-space: normal;
     overflow-wrap: break-word;
-    word-break: normal;
     font-variant-numeric: tabular-nums;
 }}
 
@@ -1554,9 +1980,9 @@ div[data-testid="stProgress"] > div > div > div > div {{
     white-space: normal;
     overflow-wrap: break-word;
     line-height: 1.35;
-    padding: 0.28rem 0.65rem;
-    font-size: clamp(0.84rem, 1.0vw, 0.96rem);
-    border-radius: 0.5rem;
+    padding: 0.24rem 0.62rem;
+    font-size: 0.86rem;
+    border-radius: 0.48rem;
 }}
 
 .mr-report-mae-rows {{
@@ -1571,42 +1997,30 @@ div[data-testid="stProgress"] > div > div > div > div {{
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 0.25rem 0.55rem;
-    padding: 0.28rem 0.52rem;
+    padding: 0.3rem 0.55rem;
     background-color: var(--mr-surface-alt);
-    border: 1px solid var(--mr-border);
     border-radius: 0.42rem;
 }}
 
 .mr-report-mae-tag {{
-    font-size: 0.77rem;
-    font-weight: 600;
+    font-size: 0.78rem;
+    font-weight: 500;
     color: var(--mr-text-secondary);
-    white-space: nowrap;
 }}
 
 .mr-report-mae-val {{
-    font-size: clamp(0.95rem, 1.15vw, 1.14rem);
-    font-weight: 700;
+    font-size: 1rem;
+    font-weight: 600;
     color: var(--mr-text);
     font-variant-numeric: tabular-nums;
-    white-space: normal;
-    overflow-wrap: anywhere;
 }}
 
-@media (max-width: 760px) {{
-    .mr-report-grid {{
-        grid-template-columns: 1fr;
-    }}
-}}
-
-/* Dataset Details sequential workflow walkthrough */
+/* Dataset Details 6-step walkthrough */
 .mr-wf-overview {{
-    background-color: var(--mr-surface);
-    border: 1px solid var(--mr-border);
-    border-radius: 0.7rem;
-    padding: 0.85rem 1rem;
-    margin: 0.55rem 0 1.15rem 0;
-    box-shadow: var(--mr-shadow);
+    background-color: var(--mr-surface-alt);
+    border-radius: 0.72rem;
+    padding: 0.9rem 1rem;
+    margin: 0.55rem 0 1.2rem 0;
 }}
 
 .mr-wf-overview-head {{
@@ -1620,7 +2034,7 @@ div[data-testid="stProgress"] > div > div > div > div {{
 
 .mr-wf-overview-title {{
     font-size: 0.92rem;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--mr-text);
 }}
 
@@ -1630,51 +2044,39 @@ div[data-testid="stProgress"] > div > div > div > div {{
     gap: 0.55rem;
 }}
 
-@media (max-width: 1120px) {{
-    .mr-wf-pills {{
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }}
-}}
-
-@media (max-width: 640px) {{
-    .mr-wf-pills {{
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }}
-}}
-
 .mr-wf-pill {{
-    background-color: var(--mr-surface-alt);
+    background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-left: 3px solid var(--mr-border-strong);
-    border-radius: 0.5rem;
-    padding: 0.52rem 0.65rem;
+    border-radius: 0.55rem;
+    padding: 0.55rem 0.68rem;
     display: flex;
     flex-direction: column;
     gap: 0.18rem;
 }}
 
-.mr-wf-pill.is-ok {{ border-left-color: var(--mr-ok); }}
-.mr-wf-pill.is-warn {{ border-left-color: var(--mr-warn); }}
-.mr-wf-pill.is-info {{ border-left-color: var(--mr-info); }}
-.mr-wf-pill.is-err {{ border-left-color: var(--mr-danger); }}
+.mr-wf-pill.is-ok {{ border-left: 3px solid var(--mr-ok); }}
+.mr-wf-pill.is-warn {{ border-left: 3px solid var(--mr-warn); }}
+.mr-wf-pill.is-info {{ border-left: 3px solid var(--mr-info); }}
+.mr-wf-pill.is-err {{ border-left: 3px solid var(--mr-danger); }}
 
 .mr-wf-pill-top {{
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.3rem;
+    flex-wrap: wrap;
 }}
 
 .mr-wf-pill-num {{
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.72rem;
-    font-weight: 600;
+    font-size: 0.73rem;
+    font-weight: 500;
     color: var(--mr-accent);
 }}
 
 .mr-wf-pill-state {{
-    font-size: 0.7rem;
-    font-weight: 600;
+    font-size: 0.72rem;
+    font-weight: 500;
     color: var(--mr-text-secondary);
 }}
 
@@ -1684,33 +2086,22 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-wf-pill.is-err .mr-wf-pill-state {{ color: var(--mr-danger); }}
 
 .mr-wf-pill-label {{
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     font-weight: 600;
     color: var(--mr-text);
     line-height: 1.25;
 }}
 
 .mr-step-header {{
-    background-color: var(--mr-surface);
-    border: 1px solid var(--mr-border);
-    border-left: 5px solid var(--mr-accent);
-    border-radius: 0.68rem;
-    padding: 0.92rem 1.1rem;
-    margin: 1.25rem 0 0.75rem 0;
-    box-shadow: var(--mr-shadow);
+    padding: 0.25rem 0 0.7rem 0.95rem;
+    border-left: 3px solid var(--mr-accent);
+    border-bottom: 1px solid var(--mr-border);
+    margin: 1.35rem 0 0.85rem 0;
 }}
 
-.mr-step-header.is-pending {{
-    border-left-color: var(--mr-border-strong);
-}}
-
-.mr-step-header.is-warn {{
-    border-left-color: var(--mr-warn);
-}}
-
-.mr-step-header.is-err {{
-    border-left-color: var(--mr-danger);
-}}
+.mr-step-header.is-pending {{ border-left-color: var(--mr-border-strong); }}
+.mr-step-header.is-warn {{ border-left-color: var(--mr-warn); }}
+.mr-step-header.is-err {{ border-left-color: var(--mr-danger); }}
 
 .mr-step-top {{
     display: flex;
@@ -1730,17 +2121,17 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-step-num {{
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.76rem;
-    font-weight: 700;
+    font-weight: 500;
     color: var(--mr-accent);
     background-color: var(--mr-accent-soft);
-    border: 1px solid var(--mr-accent);
-    padding: 0.16rem 0.55rem;
+    border: 1px solid var(--mr-border);
+    padding: 0.14rem 0.55rem;
     border-radius: 999px;
 }}
 
 .mr-step-title {{
-    font-size: 1.16rem;
-    font-weight: 700;
+    font-size: 1.12rem;
+    font-weight: 600;
     color: var(--mr-text);
     margin: 0;
     line-height: 1.25;
@@ -1748,9 +2139,9 @@ div[data-testid="stProgress"] > div > div > div > div {{
 
 .mr-step-sub {{
     margin: 0.35rem 0 0 0;
-    font-size: 0.86rem;
+    font-size: 0.88rem;
     color: var(--mr-text-secondary);
-    line-height: 1.45;
+    line-height: 1.48;
 }}
 
 .mr-narr-grid {{
@@ -1760,24 +2151,12 @@ div[data-testid="stProgress"] > div > div > div > div {{
     margin: 0.25rem 0 0.95rem 0;
 }}
 
-@media (max-width: 1120px) {{
-    .mr-narr-grid {{
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }}
-}}
-
-@media (max-width: 640px) {{
-    .mr-narr-grid {{
-        grid-template-columns: 1fr;
-    }}
-}}
-
 .mr-narr-card {{
     min-width: 0;
-    background-color: var(--mr-surface-alt);
+    background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
     border-radius: 0.58rem;
-    padding: 0.78rem 0.9rem;
+    padding: 0.82rem 0.92rem;
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
@@ -1785,17 +2164,15 @@ div[data-testid="stProgress"] > div > div > div > div {{
 
 .mr-narr-kicker {{
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
+    font-size: 0.76rem;
+    font-weight: 500;
     color: var(--mr-accent);
 }}
 
 .mr-narr-text {{
     margin: 0;
-    font-size: 0.83rem;
-    line-height: 1.48;
+    font-size: 0.86rem;
+    line-height: 1.5;
     color: var(--mr-text-secondary);
     overflow-wrap: break-word;
 }}
@@ -1815,24 +2192,23 @@ div[data-testid="stProgress"] > div > div > div > div {{
     min-width: 0;
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-top: 3px solid var(--mr-accent);
     border-radius: 0.58rem;
-    padding: 0.8rem 0.95rem;
+    padding: 0.85rem 0.95rem;
     box-shadow: var(--mr-shadow);
     display: flex;
     flex-direction: column;
     gap: 0.28rem;
 }}
 
-.mr-kv-card.is-warn {{ border-top-color: var(--mr-warn); }}
-.mr-kv-card.is-err {{ border-top-color: var(--mr-danger); }}
-.mr-kv-card.is-info {{ border-top-color: var(--mr-info); }}
+.mr-kv-card.is-warn {{ border-top: 2px solid var(--mr-warn); }}
+.mr-kv-card.is-err {{ border-top: 2px solid var(--mr-danger); }}
+.mr-kv-card.is-info {{ border-top: 2px solid var(--mr-info); }}
 
 .mr-kv-val {{
-    font-size: clamp(0.98rem, 1.18vw, 1.2rem);
-    font-weight: 700;
+    font-size: 1.12rem;
+    font-weight: 600;
     color: var(--mr-text);
-    line-height: 1.28;
+    line-height: 1.3;
     overflow-wrap: anywhere;
     font-variant-numeric: tabular-nums;
 }}
@@ -1840,11 +2216,10 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-explain-panel {{
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
-    border-left: 4px solid var(--mr-accent);
+    border-left: 3px solid var(--mr-accent);
     border-radius: 0.6rem;
     padding: 0.92rem 1.08rem;
     margin: 0.55rem 0 0.95rem 0;
-    box-shadow: var(--mr-shadow);
 }}
 
 .mr-explain-panel.is-warn {{
@@ -1863,14 +2238,14 @@ div[data-testid="stProgress"] > div > div > div > div {{
 
 .mr-explain-title {{
     font-size: 0.94rem;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--mr-text);
     margin: 0 0 0.35rem 0;
 }}
 
 .mr-explain-body {{
     margin: 0;
-    font-size: 0.86rem;
+    font-size: 0.87rem;
     line-height: 1.54;
     color: var(--mr-text-secondary);
 }}
@@ -1882,8 +2257,8 @@ div[data-testid="stProgress"] > div > div > div > div {{
 
 .mr-explain-list li {{
     margin-bottom: 0.34rem;
-    font-size: 0.85rem;
-    line-height: 1.48;
+    font-size: 0.86rem;
+    line-height: 1.5;
     color: var(--mr-text-secondary);
 }}
 
@@ -1895,54 +2270,38 @@ div[data-testid="stElementContainer"]:has(iframe[title="csv-picker-helper"]),
 div[data-testid="stElementContainer"]:has(iframe[title="session-cookie-helper"]) {{
     display: none !important;
 }}
+
 .mr-recovery-scale {{
-    margin: .6rem 0 2.5rem;
+    margin: 0.6rem 0 2.5rem;
     position: relative;
     background: var(--mr-border);
-    height: 1rem;
-    border-radius: .35rem;
+    height: 0.85rem;
+    border-radius: 999px;
 }}
+
 .mr-recovery-fill {{
     height: 100%;
     border-radius: inherit;
     background: linear-gradient(to right, var(--mr-accent) var(--baseline), var(--mr-info) var(--baseline));
 }}
+
 .mr-recovery-mark {{
     position: absolute;
     left: var(--baseline);
-    top: -.22rem;
-    height: 1.44rem;
+    top: -0.25rem;
+    height: 1.35rem;
     border-left: 2px solid var(--mr-text);
 }}
+
 .mr-recovery-mark span {{
     position: absolute;
-    top: 1.65rem;
+    top: 1.55rem;
     right: 0;
     white-space: nowrap !important;
+    font-size: 0.82rem;
     color: var(--mr-text-secondary);
 }}
 
-.mr-narr-card, .mr-kv-card, .mr-gen-gap-card, .mr-detail-card, .mr-bm-card,
-.mr-report-card, .mr-split-card, .mr-feature-card, .mr-hier-step {{
-    padding: 1rem;
-    border: 0;
-    background-color: {t["surface"]};
-    box-shadow: 0 2px 8px rgba(0,0,0,.05);
-}}
-.mr-narr-text, .mr-bm-desc, .mr-step-sub, .mr-chart-note, .mr-residual-note,
-.mr-explain-body, .mr-explain-list, .mr-feature-desc, .mr-hier-step-desc,
-.mr-gen-note, .mr-gen-table td, .mr-profile-date, .mr-sidebar-status {{
-    color: {t["text_secondary"]};
-    font-size: .97rem;
-    line-height: 1.6;
-}}
-.mr-narr-kicker, .mr-bm-label, .mr-wf-pill-state, .mr-wf-pill-label,
-.mr-status-pill, .mr-gen-table th, .mr-step-num, .mr-wf-pill-num {{
-    font-size: .86rem;
-    text-transform: none;
-    letter-spacing: normal;
-}}
-.mr-kv-val, .mr-bm-value, .mr-detail-val, .mr-report-value {{ font-size: 1.15rem; }}
 [class^="mr-"], .mr-gen-table td, .mr-gen-table th, [class^="mr-"] code,
 [data-testid="stMetricValue"], [data-testid="stMetricValue"] div,
 [data-testid="stMetricLabel"] p, .stButton button p, [data-baseweb="select"] [title] {{
@@ -1951,11 +2310,36 @@ div[data-testid="stElementContainer"]:has(iframe[title="session-cookie-helper"])
     text-overflow: clip !important;
     min-width: 0;
 }}
-[data-testid="stMetricValue"] {{ font-size: 1.35rem !important; line-height: 1.4; }}
-.mr-step-top, .mr-wf-pill-top, .mr-bm-group-head, .mr-sidebar-status-row {{ flex-wrap: wrap; }}
-@media(max-width: 1050px) {{
-    .mr-kv-grid, .mr-narr-grid, .mr-wf-pills, .mr-report-grid, .mr-detail-grid {{
-        grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr));
+
+[data-testid="stMetricValue"] {{
+    font-size: 1.32rem !important;
+    line-height: 1.35;
+}}
+
+@media (max-width: 1120px) {{
+    .mr-wf-pills {{
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }}
+    .mr-narr-grid {{
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }}
+}}
+
+@media (max-width: 760px) {{
+    .mr-bm-grid, .mr-split-grid, .mr-gen-gaps, .mr-report-grid, .mr-detail-grid, .mr-kv-grid, .mr-narr-grid {{
+        grid-template-columns: 1fr;
+    }}
+    .mr-wf-pills {{
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }}
+}}
+
+@media (prefers-reduced-motion: reduce) {{
+    *, *::before, *::after {{
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }}
 }}
 </style>

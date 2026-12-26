@@ -95,6 +95,7 @@ from modelreplay.ui import (
     build_recovery_scale_html,
     display_batch_label,
     friendly_batch_label,
+    get_mark_icon_path,
     plot_anomaly_gauge,
     plot_diagnosis_severity,
     plot_distribution_comparison,
@@ -111,6 +112,7 @@ from modelreplay.ui import (
     plot_saved_feature_shift_summary,
     plot_split_timeline,
     render_baseline_chart_note,
+    render_brand_logo_html,
     render_chart_oneline,
     render_dataset_detail_summary,
     render_dataset_split_summary,
@@ -156,6 +158,8 @@ def _init_session_state() -> None:
         "auth_session_token": None,
         "_session_restore_attempted": False,
         "_cookie_sync_action": None,
+        "home_view": "landing",
+        "auth_mode_choice": "Log In",
         "nav_page": "Home",
         "last_nav_page": "Home",
         "pending_nav_page": None,
@@ -373,6 +377,7 @@ def _complete_login(user: dict[str, Any], message: str) -> None:
     st.session_state["auth_user"] = user
     st.session_state["auth_session_token"] = raw_token
     st.session_state["_cookie_sync_action"] = ("set", raw_token)
+    st.session_state["home_view"] = "landing"
     st.session_state["pending_nav_page"] = "Dataset & Baseline"
     _set_flash(message)
     st.rerun()
@@ -386,6 +391,8 @@ def _logout_user() -> None:
     st.session_state["auth_user"] = None
     st.session_state["auth_session_token"] = None
     st.session_state["_cookie_sync_action"] = ("clear", "")
+    st.session_state["home_view"] = "landing"
+    st.session_state["auth_mode_choice"] = "Log In"
     st.session_state["pending_nav_page"] = "Home"
     _set_flash("You have signed out safely.")
     st.rerun()
@@ -691,21 +698,28 @@ def _train_and_freeze_baseline(seed: int | None = None) -> None:
     st.session_state["active_experiment"] = None
 
 
-def _render_sidebar() -> str:
+def _open_auth_view(mode: str = "Log In") -> None:
+    st.session_state["home_view"] = "auth"
+    st.session_state["auth_mode_choice"] = mode
+
+
+def _render_sidebar(theme: str = "light") -> str:
     user = _current_user()
     if st.session_state.get("pending_nav_page"):
         st.session_state["nav_page"] = st.session_state["pending_nav_page"]
         st.session_state["pending_nav_page"] = None
 
     with st.sidebar:
+        logo_html = render_brand_logo_html(
+            theme,
+            height_px=28,
+            responsive_compact=True,
+        )
         st.markdown(
             f"""
 <div class="mr-brand-block">
-<div class="mr-brand-mark">{svg_icon("layers", size=19)}</div>
-<div>
-<div class="mr-brand-name">ModelReplay</div>
+{logo_html}
 <div class="mr-brand-sub">Check spreadsheet predictions</div>
-</div>
 </div>
             """,
             unsafe_allow_html=True,
@@ -713,14 +727,19 @@ def _render_sidebar() -> str:
 
         if user is None:
             st.markdown(
-                """
-<div class="mr-sidebar-status">
-<div class="mr-sidebar-status-row"><strong>Workspace Access</strong><span class="mr-status-pill mr-pill-warn">Locked</span></div>
-<div>Sign in on the Home page to upload files and run analyses.</div>
-</div>
-                """,
+                '<div class="mr-sidebar-note">'
+                "Private local lab. Sign in or create an account to upload spreadsheets and save experiments."
+                "</div>",
                 unsafe_allow_html=True,
             )
+            if st.session_state.get("home_view") == "auth":
+                if st.button("Back to Overview", width="stretch", key="sidebar_overview_btn"):
+                    st.session_state["home_view"] = "landing"
+                    st.rerun()
+            else:
+                if st.button("Sign In", type="primary", width="stretch", key="sidebar_signin_btn"):
+                    _open_auth_view("Log In")
+                    st.rerun()
             st.divider()
             st.toggle(
                 "Dark mode",
@@ -733,16 +752,15 @@ def _render_sidebar() -> str:
         safe_handle = html.escape(str(user["username"]))
         st.markdown(
             f"""
-<div class="mr-sidebar-status">
-<div class="mr-sidebar-status-row"><strong>{safe_name}</strong><span class="mr-status-pill mr-pill-ok">Signed In</span></div>
-<div>@{safe_handle}</div>
+<div class="mr-sidebar-account">
+<span class="mr-sidebar-account-name">{safe_name}</span>
+<span class="mr-sidebar-account-handle">@{safe_handle}</span>
 </div>
             """,
             unsafe_allow_html=True,
         )
-        if st.button("Log Out", width="stretch", key="sidebar_logout_btn"):
-            _logout_user()
 
+        st.markdown('<div class="mr-sidebar-nav-marker"></div>', unsafe_allow_html=True)
         selected = st.radio(
             "Navigation",
             PAGES,
@@ -751,81 +769,179 @@ def _render_sidebar() -> str:
         )
 
         st.divider()
-        st.toggle("Dark mode", key="dark_mode_toggle", help="Switch the lab interface and charts between Light and Dark themes.")
-        st.divider()
+        st.toggle(
+            "Dark mode",
+            key="dark_mode_toggle",
+            help="Switch the lab interface and charts between Light and Dark themes.",
+        )
+        if st.button("Log Out", width="stretch", key="sidebar_logout_btn"):
+            _logout_user()
 
-        st.caption("Your progress")
-        ds_label = st.session_state.get("dataset_source_label")
-        if ds_label:
-            clean_df = st.session_state["clean_df"]
-
-            st.markdown(
-                f"""
-<div class="mr-sidebar-status">
-<div class="mr-sidebar-status-row"><strong>Dataset</strong><span class="mr-status-pill mr-pill-ok">Ready</span></div>
-<div>{html.escape(str(ds_label))} · {len(clean_df):,} rows</div>
-</div>
-                """,
-                unsafe_allow_html=True,
-            )
-        else:
-            st.markdown(
-                """
-<div class="mr-sidebar-status">
-<div class="mr-sidebar-status-row"><strong>Dataset</strong><span class="mr-status-pill mr-pill-info">Pending</span></div>
-<div>Upload a CSV file</div>
-</div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-        art: BaselineArtifact | None = st.session_state.get("baseline_artifact")
-        if art is not None:
-            test_mae = art.baseline_metrics["test"]["mae"]
-
-            st.markdown(
-                f"""
-<div class="mr-sidebar-status">
-<div class="mr-sidebar-status-row"><strong>Baseline</strong><span class="mr-status-pill mr-pill-ok">Frozen</span></div>
-<div>Average test error · {display_number(test_mae)} {html.escape(str(art.schema.target_unit))}</div>
-</div>
-                """,
-                unsafe_allow_html=True,
-            )
-        else:
-            st.markdown(
-                """
-<div class="mr-sidebar-status">
-<div class="mr-sidebar-status-row"><strong>Baseline</strong><span class="mr-status-pill mr-pill-warn">Untrained</span></div>
-<div>Train or load a model</div>
-</div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-        exp = st.session_state.get("active_experiment")
-        if exp is not None:
-            saved_tag = "Saved" if exp.get("is_saved") else "Unsaved"
-            pill_cls = "mr-pill-ok" if exp.get("is_saved") else "mr-pill-warn"
-            st.markdown(
-                f"""
-<div class="mr-sidebar-status">
-<div class="mr-sidebar-status-row"><strong>Experiment</strong><span class="mr-status-pill {pill_cls}">{saved_tag}</span></div>
-<div>{html.escape(plain(exp['truth'].scenario))}</div>
-</div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-        uid = str(user["user_id"])
-        runs, _ = list_runs(DB_PATH, limit=200, user_id=uid)
-        stored_files, _ = list_uploaded_datasets(DB_PATH, limit=200, user_id=uid)
-        st.caption(f"Your Profile files: **{len(stored_files)}** · Analyses: **{len(runs)}**")
     return selected
 
 
-def _page_home() -> None:
+def _render_auth_view(theme: str) -> None:
+    if st.button("← Back to overview", key="auth_back_to_overview"):
+        st.session_state["home_view"] = "landing"
+        st.rerun()
+
+    _, center_col, _ = st.columns([1.0, 1.35, 1.0])
+    with center_col:
+        mark_html = render_brand_logo_html(theme, icon_only=True, height_px=44)
+        mode = st.session_state.get("auth_mode_choice", "Log In")
+        heading = "Create your local account" if mode == "Create Account" else "Sign in to ModelReplay"
+        st.markdown(
+            f"""
+<div class="mr-auth-header">
+{mark_html}
+<h1 class="mr-auth-title">{heading}</h1>
+<p class="mr-auth-sub">Your spreadsheets, baseline models, and saved reports stay private on this computer.</p>
+</div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        st.markdown('<div class="mr-auth-mode-marker"></div>', unsafe_allow_html=True)
+        selected_mode = st.radio(
+            "Authentication mode",
+            ["Log In", "Create Account"],
+            horizontal=True,
+            key="auth_mode_choice",
+            label_visibility="collapsed",
+        )
+
+        if selected_mode == "Log In":
+            with st.form("home_login_form", clear_on_submit=False):
+                login_user = st.text_input("Username", placeholder="e.g. meet_parekh", key="login_username")
+                login_pw = st.text_input("Password", type="password", key="login_password")
+                login_submit = st.form_submit_button("Log In & Enter Lab", type="primary", width="stretch")
+
+            if login_submit:
+                try:
+                    authed = authenticate_user(username=login_user, password=login_pw, db_path=DB_PATH)
+                    _complete_login(authed, f"Welcome back, {authed['display_name']}!")
+                except (AuthError, StorageError) as exc:
+                    st.error(str(exc))
+        else:
+            with st.form("home_register_form", clear_on_submit=False):
+                reg_name = st.text_input("Your Name", placeholder="e.g. Meet Parekh", key="reg_display_name")
+                reg_user = st.text_input(
+                    "Choose a Username",
+                    placeholder="3-40 letters/numbers (e.g. meet_parekh)",
+                    key="reg_username",
+                )
+                reg_email = st.text_input("Email (optional)", placeholder="name@example.com", key="reg_email")
+                reg_pw = st.text_input("Create Password (at least 6 characters)", type="password", key="reg_password")
+                reg_pw2 = st.text_input("Confirm Password", type="password", key="reg_password_confirm")
+                reg_submit = st.form_submit_button("Create Account & Enter Lab", type="primary", width="stretch")
+
+            if reg_submit:
+                if reg_pw != reg_pw2:
+                    st.error("Passwords do not match. Please type the same password twice.")
+                else:
+                    try:
+                        created = register_user(
+                            username=reg_user,
+                            display_name=reg_name,
+                            password=reg_pw,
+                            email=reg_email,
+                            db_path=DB_PATH,
+                        )
+                        _complete_login(created, f"Account created! Welcome, {created['display_name']}.")
+                    except (AuthError, StorageError) as exc:
+                        st.error(str(exc))
+
+        st.caption(
+            "What we record: your username, account ID, name, optional email, sign-in dates, uploaded CSVs, "
+            "and saved experiment summaries for authorized local review."
+        )
+
+
+def _page_home(theme: str | None = None) -> None:
+    resolved_theme = theme or _active_theme()
     user = _current_user()
+
+    if user is None and st.session_state.get("home_view") == "auth":
+        _render_auth_view(resolved_theme)
+        return
+
+    # Minimal landing header: ModelReplay logo on left, discreet Sign In on upper right (no full navbar)
+    top_left, top_right = st.columns([5.2, 1.15], vertical_alignment="center")
+    with top_left:
+        st.markdown(
+            render_brand_logo_html(resolved_theme, height_px=34, responsive_compact=True),
+            unsafe_allow_html=True,
+        )
+    with top_right:
+        if user is None:
+            if st.button("Sign In", key="landing_top_signin_btn", type="secondary", width="stretch"):
+                _open_auth_view("Log In")
+                st.rerun()
+        else:
+            safe_handle = html.escape(str(user["username"]))
+            st.markdown(
+                f'<div style="display:flex;justify-content:flex-end;">'
+                f'<span class="mr-signed-in-chip"><span class="mr-signed-in-dot"></span>@{safe_handle}</span>'
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+
+    # Introductory Hero + Safe Testing Guarantee panel
+    st.markdown(
+        """
+<div class="mr-landing-hero">
+<div>
+<p class="mr-hero-kicker">Local spreadsheet failure &amp; recovery lab</p>
+<h1 class="mr-hero-title">See how spreadsheet mistakes affect your predictions before they cause harm</h1>
+<p class="mr-hero-lead">Choose a number in your spreadsheet to predict. ModelReplay learns from past rows, tests realistic data errors on a separate copy, diagnoses what broke without peeking, and compares safe fixes while leaving your original file untouched.</p>
+</div>
+<div class="mr-hero-panel">
+<div class="mr-hero-panel-head">Built around safe replay</div>
+<div class="mr-hero-panel-list">
+<div class="mr-hero-panel-item">
+<span class="mr-hero-panel-dot"></span>
+<div>
+<div class="mr-hero-panel-label">Original file never overwritten</div>
+<div class="mr-hero-panel-note">Every simulated error and candidate fix runs on an isolated copy.</div>
+</div>
+</div>
+<div class="mr-hero-panel-item">
+<span class="mr-hero-panel-dot"></span>
+<div>
+<div class="mr-hero-panel-label">Truth-blind column diagnosis</div>
+<div class="mr-hero-panel-note">Detects blanks, scale mix-ups, and extreme numbers from data patterns alone.</div>
+</div>
+</div>
+<div class="mr-hero-panel-item">
+<span class="mr-hero-panel-dot"></span>
+<div>
+<div class="mr-hero-panel-label">Runs locally on your computer</div>
+<div class="mr-hero-panel-note">Private account storage with no external APIs or paid services.</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    hero_cta_col, _ = st.columns([1.2, 3.8])
+    with hero_cta_col:
+        if user is None:
+            if st.button("Get Started", type="primary", width="stretch", key="landing_hero_get_started_btn"):
+                _open_auth_view("Create Account")
+                st.rerun()
+        else:
+            st.button(
+                "Go to Dataset & Baseline",
+                type="primary",
+                width="stretch",
+                key="landing_signedin_start_btn",
+                on_click=_navigate_to,
+                args=("Dataset & Baseline",),
+            )
+
     features = [
         (
             "shield",
@@ -839,21 +955,139 @@ def _page_home() -> None:
         ),
         (
             "check",
-            "Compare possible fixes",
+            "Compare Possible Fixes",
             "Each possible fix is tested on a copy. When actual answers are available, you can see whether the predictions got closer.",
         ),
         (
             "folder",
-            "Your saved work",
+            "Your Saved Work",
             "Your Profile keeps the files, models and reports you save. Other website accounts cannot open your Profile.",
         ),
     ]
-    feature_cards_html = "".join(
-        f'<div class="mr-feature-card">'
-        f'<div class="mr-feature-head">{svg_icon(icon, size=17)}<span>{title}</span></div>'
-        f'<p class="mr-feature-desc">{desc}</p>'
+    pillars_html = "".join(
+        f'<div class="mr-pillar-item">'
+        f'<div class="mr-pillar-head">{svg_icon(icon, size=16)}<span>{title}</span></div>'
+        f'<p class="mr-pillar-desc">{desc}</p>'
         f"</div>"
         for icon, title, desc in features
+    )
+
+    st.markdown(
+        f"""
+<div class="mr-pillars-grid">{pillars_html}</div>
+<div class="mr-safety-grid">
+<div class="mr-safety-item">
+<h4>Why It Exists · The Problem</h4>
+<p>Prediction tools quietly give bad answers when incoming files have blank cells, wrong units (like quintals instead of kg), or typo spikes—without showing an error message.</p>
+</div>
+<div class="mr-safety-item">
+<h4>How It Works · The Safety Rule</h4>
+<p>Your original file and trained model are never changed. Every simulated mistake and candidate fix runs on a separate copy first so bad edits are caught before causing harm.</p>
+</div>
+</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    render_section_title("How the six-step workflow works", "layers")
+    st.caption("Follow one guided path from your raw CSV to a verified recovery report.")
+
+    rail_nodes = [
+        ("01", "Dataset"),
+        ("02", "Baseline"),
+        ("03", "Incident Simulation"),
+        ("04", "Diagnosis"),
+        ("05", "Recovery"),
+        ("06", "History & Report"),
+    ]
+    rail_html = "".join(
+        f'<div class="mr-wf-rail-node">'
+        f'<span class="mr-wf-rail-num">{num}</span>'
+        f'<span class="mr-wf-rail-name">{name}</span>'
+        f"</div>"
+        for num, name in rail_nodes
+    )
+
+    acts = [
+        (
+            "ACT 1 · PREPARE",
+            "database",
+            "Establish a clean reference",
+            [
+                (
+                    "01 · Dataset",
+                    "Upload and verify your CSV",
+                    "Choose the number to predict. ModelReplay checks for valid types, skips unfair answer-hint columns, and groups rows for learning and testing.",
+                ),
+                (
+                    "02 · Baseline",
+                    "Learn normal patterns",
+                    "Train and freeze a baseline model on clean training rows so every later test measures prediction shifts against a steady benchmark.",
+                ),
+            ],
+        ),
+        (
+            "ACT 2 · TEST & SPOT",
+            "search",
+            "Replay and inspect mistakes",
+            [
+                (
+                    "03 · Incident Simulation",
+                    "Stress-test a safe copy",
+                    "Apply controlled errors—missing entries, wrong measurement units, or sudden extreme numbers—to an isolated copy while your CSV stays untouched.",
+                ),
+                (
+                    "04 · Diagnosis",
+                    "Find what broke without peeking",
+                    "Compare the messy copy against normal patterns to pinpoint affected columns, explain likely causes in plain words, and flag unclear shifts.",
+                ),
+            ],
+        ),
+        (
+            "ACT 3 · RECOVER & SAVE",
+            "shield",
+            "Verify fixes and keep records",
+            [
+                (
+                    "05 · Recovery",
+                    "Check whether fixes actually help",
+                    "Test clean repairs on separate copies, automatically block options that worsen error, and measure how much prediction error was recovered.",
+                ),
+                (
+                    "06 · Experiment History & Report",
+                    "Review and download results",
+                    "Track experiments over time, export JSON or CSV reports, and revisit any dataset's full six-step trail in your Profile.",
+                ),
+            ],
+        ),
+    ]
+
+    acts_html = []
+    for tag, icon, act_title, steps in acts:
+        steps_html = "".join(
+            f'<div class="mr-wf-step-row">'
+            f'<div class="mr-wf-step-num">{s_num}</div>'
+            f'<div class="mr-wf-step-title">{s_title}</div>'
+            f'<p class="mr-wf-step-desc">{s_desc}</p>'
+            f"</div>"
+            for s_num, s_title, s_desc in steps
+        )
+        acts_html.append(
+            f'<div class="mr-wf-act">'
+            f'<div class="mr-wf-act-head">'
+            f'<div class="mr-wf-act-tag">{tag}</div>'
+            f'<div class="mr-wf-act-title">{svg_icon(icon, size=16)}<span>{act_title}</span></div>'
+            f"</div>"
+            f'<div class="mr-wf-act-steps">{steps_html}</div>'
+            f"</div>"
+        )
+
+    st.markdown(
+        f"""
+<div class="mr-wf-rail">{rail_html}</div>
+<div class="mr-wf-acts">{"".join(acts_html)}</div>
+        """,
+        unsafe_allow_html=True,
     )
 
     failures = [
@@ -870,113 +1104,16 @@ def _page_home() -> None:
             "Sudden unrealistic numbers caused by extra zeros, sensor glitches, or manual typing mistakes.",
         ),
     ]
-    failure_cards_html = "".join(
-        f'<div class="mr-feature-card">'
-        f'<div class="mr-feature-head">{svg_icon("alert", size=16)}<span>{ftitle}</span></div>'
-        f'<p class="mr-feature-desc">{fdesc}</p>'
+    failures_html = "".join(
+        f'<div class="mr-problem-item">'
+        f'<div class="mr-problem-title">{ftitle}</div>'
+        f'<p class="mr-problem-desc">{fdesc}</p>'
         f"</div>"
         for ftitle, fdesc in failures
     )
 
-    phases = [
-        (
-            "PHASE 1",
-            "Dataset & Baseline",
-            "database",
-            "Setup · Learn Normal Patterns",
-            [
-                (
-                    "Step 1.1 · Upload & Check Your File",
-                    "Upload a <code>.csv</code> spreadsheet. The app checks that values are valid, hides any unfair answer-hint columns, and splits rows into learning and testing groups.",
-                ),
-                (
-                    "Step 1.2 · Learn Normal Behavior",
-                    "A model is a program that learns patterns from examples. It makes predictions for rows it has never seen so you can check its mistakes.",
-                ),
-            ],
-        ),
-        (
-            "PHASE 2",
-            "Incident Simulator → Diagnosis",
-            "search",
-            "Test & Spot What Broke",
-            [
-                (
-                    "Step 2.1 · Practice a Data Mistake",
-                    "Create a safe copy of test data and add a realistic error—such as missing entries, wrong measurement units, or sudden extreme typos.",
-                ),
-                (
-                    "Step 2.2 · Find the Broken Column",
-                    "Without peeking at the added mistake, the tool compares the messy copy to normal data to find which columns may need attention and explain why.",
-                ),
-            ],
-        ),
-        (
-            "PHASE 3",
-            "Diagnosis & Recovery → Profile",
-            "shield",
-            "Check fixes and results",
-            [
-                (
-                    "Step 3.1 · Test Fixes on Safe Copies",
-                    "Try clean fixes—like converting units, filling blanks, or replacing extreme values—on separate copies. Any fix that makes errors worse is blocked, and unclear results are flagged for review.",
-                ),
-                (
-                    "Step 3.2 · Save & Revisit Anytime",
-                    "See how much extra error a fix removed. Download a report or return to your files and results in Profile.",
-                ),
-            ],
-        ),
-    ]
-
-    phase_cards_html = []
-    for phase_tag, slide_hint, icon, phase_title, sub_steps in phases:
-        steps_html = "".join(
-            f'<div class="mr-hier-step">'
-            f'<div class="mr-hier-step-title">{st_title}</div>'
-            f'<p class="mr-hier-step-desc">{st_desc}</p>'
-            f"</div>"
-            for st_title, st_desc in sub_steps
-        )
-        phase_cards_html.append(
-            f'<div class="mr-hier-phase">'
-            f'<div class="mr-hier-phase-head"><span class="mr-hier-phase-tag">{phase_tag}</span>'
-            f'<span class="mr-hier-slide">{slide_hint}</span></div>'
-            f'<div class="mr-hier-phase-title">{svg_icon(icon, size=16)}{phase_title}</div>'
-            f'<div class="mr-hier-children">{steps_html}</div>'
-            f"</div>"
-        )
-
-    st.markdown(
-        f"""
-<div class="mr-hier-wrap">
-<div class="mr-hero" style="margin-bottom:0;">
-<div class="mr-hero-top">
-<span class="mr-eyebrow"><span class="mr-live-dot"></span>TRY A SPREADSHEET EXPERIMENT</span>
-</div>
-<h1>ModelReplay — Data Problem &amp; Recovery Lab</h1>
-<p>Choose a number in your spreadsheet to predict. ModelReplay learns from past rows, then tests how mistakes in a copy affect its predictions. Compare possible fixes without changing your file.</p>
-</div>
-<div class="mr-feature-grid">{feature_cards_html}</div>
-<div class="mr-hier-why-grid">
-<div class="mr-hier-why-card">
-<div class="mr-hier-step-title">Why It Exists · The Problem</div>
-<p class="mr-hier-step-desc">Prediction tools quietly give bad answers when incoming files have blank cells, wrong units (like quintals instead of kg), or typo spikes—without showing an error message.</p>
-</div>
-<div class="mr-hier-why-card">
-<div class="mr-hier-step-title">How It Works · The Safety Rule</div>
-<p class="mr-hier-step-desc">Your original file and trained model are never changed. Every simulated mistake and candidate fix runs on a separate copy first so bad edits are caught before causing harm.</p>
-</div>
-</div>
-<div class="mr-hier-stem"></div>
-<div class="mr-hier-branches">{"".join(phase_cards_html)}</div>
-</div>
-        """,
-        unsafe_allow_html=True,
-    )
-
     render_section_title("Problems you can test", "alert")
-    st.markdown(f'<div class="mr-failure-grid">{failure_cards_html}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="mr-problems-strip">{failures_html}</div>', unsafe_allow_html=True)
 
     with st.expander("What kind of CSV files work with ModelReplay?"):
         st.markdown(
@@ -992,6 +1129,7 @@ def _page_home() -> None:
         "For support and oversight, authorized staff can review usernames and IDs, file names, upload dates, "
         "dataset sizes, column names, test counts and saved analysis summaries. This review excludes CSV rows and sign-in details."
     )
+
     if user is not None:
         safe_name = html.escape(str(user["display_name"]))
         safe_handle = html.escape(str(user["username"]))
@@ -1028,51 +1166,20 @@ def _page_home() -> None:
             )
         return
 
-    render_section_title("Sign In or Create an Account to Enter the Lab", "lock")
-    st.caption("Read how ModelReplay works above, then log in or create a local account below to access the workspace.")
-
-    tab_login, tab_register = st.tabs(["Log In", "Create Account"])
-    with tab_login:
-        with st.form("home_login_form", clear_on_submit=False):
-            login_user = st.text_input("Username", placeholder="e.g. meet_parekh", key="login_username")
-            login_pw = st.text_input("Password", type="password", key="login_password")
-            login_submit = st.form_submit_button("Log In & Enter Lab", type="primary", width="stretch")
-
-        if login_submit:
-            try:
-                authed = authenticate_user(username=login_user, password=login_pw, db_path=DB_PATH)
-                _complete_login(authed, f"Welcome back, {authed['display_name']}!")
-            except (AuthError, StorageError) as exc:
-                st.error(str(exc))
-
-    with tab_register:
-        with st.form("home_register_form", clear_on_submit=False):
-            reg_name = st.text_input("Your Name", placeholder="e.g. Meet Parekh", key="reg_display_name")
-            reg_user = st.text_input(
-                "Choose a Username",
-                placeholder="3-40 letters/numbers (e.g. meet_parekh)",
-                key="reg_username",
-            )
-            reg_email = st.text_input("Email (optional)", placeholder="name@example.com", key="reg_email")
-            reg_pw = st.text_input("Create Password (at least 6 characters)", type="password", key="reg_password")
-            reg_pw2 = st.text_input("Confirm Password", type="password", key="reg_password_confirm")
-            reg_submit = st.form_submit_button("Create Account & Enter Lab", type="primary", width="stretch")
-
-        if reg_submit:
-            if reg_pw != reg_pw2:
-                st.error("Passwords do not match. Please type the same password twice.")
-            else:
-                try:
-                    created = register_user(
-                        username=reg_user,
-                        display_name=reg_name,
-                        password=reg_pw,
-                        email=reg_email,
-                        db_path=DB_PATH,
-                    )
-                    _complete_login(created, f"Account created! Welcome, {created['display_name']}.")
-                except (AuthError, StorageError) as exc:
-                    st.error(str(exc))
+    st.markdown(
+        """
+<div class="mr-cta-band">
+<h3 class="mr-cta-title">Ready to test your spreadsheet?</h3>
+<p class="mr-cta-sub">Create a local account or sign in to upload a CSV, freeze your baseline model, and inspect recovery results safely.</p>
+</div>
+        """,
+        unsafe_allow_html=True,
+    )
+    cta_col, _ = st.columns([1.2, 3.8])
+    with cta_col:
+        if st.button("Get Started", type="primary", width="stretch", key="landing_bottom_get_started_btn"):
+            _open_auth_view("Create Account")
+            st.rerun()
 
 
 def _show_details(payload):
@@ -3533,8 +3640,10 @@ def _page_profile(theme: str) -> None:
 
 
 def main() -> None:
+    mark_path = get_mark_icon_path("light")
     st.set_page_config(
         page_title="ModelReplay — Check spreadsheet predictions",
+        page_icon=str(mark_path) if mark_path else None,
         layout="wide",
         initial_sidebar_state="expanded",
     )
@@ -3543,7 +3652,7 @@ def main() -> None:
     theme = _active_theme()
     apply_custom_styles(theme)
 
-    page = _render_sidebar()
+    page = _render_sidebar(theme)
     prev_page = st.session_state.get("last_nav_page")
     if page != prev_page:
         if prev_page == "Profile" and page != "Profile":
@@ -3554,14 +3663,14 @@ def main() -> None:
 
     _consume_flash()
     if _current_user() is None:
-        _page_home()
+        _page_home(theme)
         if st.session_state.get("_cookie_sync_action") == ("clear", ""):
             _inject_session_cookie_sync("clear", "")
             st.session_state["_cookie_sync_action"] = None
         return
 
     if page == "Home":
-        _page_home()
+        _page_home(theme)
     elif page == "Dataset & Baseline":
         _page_dataset_baseline(theme)
     elif page == "Incident Simulator":
