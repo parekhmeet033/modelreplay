@@ -744,11 +744,12 @@ def _render_sidebar(theme: str = "light") -> str:
                     _open_auth_view("Log In")
                     st.rerun()
             st.divider()
-            st.toggle(
-                "Dark mode",
-                key="dark_mode_toggle",
-                help="Switch the interface between Light and Dark themes.",
-            )
+            with st.container(key="mr_theme_switch"):
+                st.toggle(
+                    "Dark mode",
+                    key="dark_mode_toggle",
+                    help="Switch the interface between Light and Dark themes.",
+                )
             return "Home"
 
         safe_name = html.escape(str(user["display_name"]))
@@ -772,11 +773,12 @@ def _render_sidebar(theme: str = "light") -> str:
         )
 
         st.divider()
-        st.toggle(
-            "Dark mode",
-            key="dark_mode_toggle",
-            help="Switch the lab interface and charts between Light and Dark themes.",
-        )
+        with st.container(key="mr_theme_switch"):
+            st.toggle(
+                "Dark mode",
+                key="dark_mode_toggle",
+                help="Switch the lab interface and charts between Light and Dark themes.",
+            )
         if st.button("Log Out", width="stretch", key="sidebar_logout_btn"):
             _logout_user()
 
@@ -860,13 +862,17 @@ def _render_auth_view(theme: str) -> None:
         )
 
 
-def _page_home(theme: str | None = None) -> None:
+def _page_home(theme: str | None = None, *, animate_home: bool = False) -> None:
     resolved_theme = theme or _active_theme()
     user = _current_user()
 
     if user is None and st.session_state.get("home_view") == "auth":
         _render_auth_view(resolved_theme)
         return
+
+    heading_cls = "mr-anim-heading" if animate_home else ""
+    stagger_cls = "mr-anim-stagger" if animate_home else ""
+    enter_cls = "is-entering" if animate_home else ""
 
     # Minimal landing header: ModelReplay logo on left, discreet Sign In on upper right (no full navbar)
     top_left, top_right = st.columns([5.2, 1.15], vertical_alignment="center")
@@ -889,16 +895,18 @@ def _page_home(theme: str | None = None) -> None:
                 unsafe_allow_html=True,
             )
 
+    st.markdown('<div class="mr-landing-header-rule"></div>', unsafe_allow_html=True)
+
     # Introductory Hero + Safe Testing Guarantee panel
     st.markdown(
-        """
+        f"""
 <div class="mr-landing-hero">
-<div>
+<div class="{heading_cls}">
 <p class="mr-hero-kicker">Local spreadsheet failure &amp; recovery lab</p>
 <h1 class="mr-hero-title">See how spreadsheet mistakes affect your predictions before they cause harm</h1>
 <p class="mr-hero-lead">Choose a number in your spreadsheet to predict. ModelReplay learns from past rows, tests realistic data errors on a separate copy, diagnoses what broke without peeking, and compares safe fixes while leaving your original file untouched.</p>
 </div>
-<div class="mr-hero-panel">
+<div class="mr-hero-panel {stagger_cls}" style="--mr-sec-idx:1;">
 <div class="mr-hero-panel-head">Built around safe replay</div>
 <div class="mr-hero-panel-list">
 <div class="mr-hero-panel-item">
@@ -977,8 +985,8 @@ def _page_home(theme: str | None = None) -> None:
 
     st.markdown(
         f"""
-<div class="mr-pillars-grid">{pillars_html}</div>
-<div class="mr-safety-grid">
+<div class="mr-pillars-grid {stagger_cls}" style="--mr-sec-idx:2;">{pillars_html}</div>
+<div class="mr-safety-grid {stagger_cls}" style="--mr-sec-idx:3;">
 <div class="mr-safety-item">
 <h4>Why It Exists · The Problem</h4>
 <p>Prediction tools quietly give bad answers when incoming files have blank cells, wrong units (like quintals instead of kg), or typo spikes—without showing an error message.</p>
@@ -1004,11 +1012,11 @@ def _page_home(theme: str | None = None) -> None:
         ("06", "History & Report"),
     ]
     rail_html = "".join(
-        f'<div class="mr-wf-rail-node">'
+        f'<div class="mr-wf-rail-node {enter_cls}" style="--mr-idx:{idx};">'
         f'<span class="mr-wf-rail-num">{num}</span>'
         f'<span class="mr-wf-rail-name">{name}</span>'
         f"</div>"
-        for num, name in rail_nodes
+        for idx, (num, name) in enumerate(rail_nodes)
     )
 
     acts = [
@@ -1066,7 +1074,7 @@ def _page_home(theme: str | None = None) -> None:
     ]
 
     acts_html = []
-    for tag, icon, act_title, steps in acts:
+    for act_idx, (tag, icon, act_title, steps) in enumerate(acts):
         steps_html = "".join(
             f'<div class="mr-wf-step-row">'
             f'<div class="mr-wf-step-num">{s_num}</div>'
@@ -1076,7 +1084,7 @@ def _page_home(theme: str | None = None) -> None:
             for s_num, s_title, s_desc in steps
         )
         acts_html.append(
-            f'<div class="mr-wf-act">'
+            f'<div class="mr-wf-act {stagger_cls}" style="--mr-sec-idx:{act_idx + 2};">'
             f'<div class="mr-wf-act-head">'
             f'<div class="mr-wf-act-tag">{tag}</div>'
             f'<div class="mr-wf-act-title">{svg_icon(icon, size=16)}<span>{act_title}</span></div>'
@@ -1093,30 +1101,50 @@ def _page_home(theme: str | None = None) -> None:
         unsafe_allow_html=True,
     )
 
-    failures = [
+    st.divider()
+    render_section_title("Problems you can test", "alert")
+    st.caption("Compare each data quality failure mode and how ModelReplay diagnoses and tests fixes safely.")
+
+    failure_rows = [
         (
             "Missing Entries",
             "Blank or skipped cells in an incoming spreadsheet (for example, missing mileage or weight entries).",
+            "Measures missingness shift against training rows and tests grouped or global training-median fills on a copy.",
         ),
         (
             "Wrong Measurement Units",
             "Numbers entered in the wrong scale—such as quintals instead of kilograms (100x difference).",
+            "Applies verified unit conversion rules when known, or flags unverified scale shifts for manual review.",
         ),
         (
             "Extreme Typo Spikes",
             "Sudden unrealistic numbers caused by extra zeros, sensor glitches, or manual typing mistakes.",
+            "Highlights out-of-range tails and compares outlier replacement vs range clipping against the frozen baseline.",
         ),
     ]
-    failures_html = "".join(
-        f'<div class="mr-problem-item">'
-        f'<div class="mr-problem-title">{ftitle}</div>'
-        f'<p class="mr-problem-desc">{fdesc}</p>'
-        f"</div>"
-        for ftitle, fdesc in failures
+    rows_html = "".join(
+        f"<tr><td>{ftitle}</td><td>{fdesc}</td><td>{fhandling}</td></tr>"
+        for ftitle, fdesc, fhandling in failure_rows
     )
-
-    render_section_title("Problems you can test", "alert")
-    st.markdown(f'<div class="mr-problems-strip">{failures_html}</div>', unsafe_allow_html=True)
+    st.markdown(
+        f"""
+<div class="mr-table-wrap">
+<table class="mr-data-table {enter_cls}">
+<thead>
+<tr>
+<th>Data Problem</th>
+<th>What happens in your CSV</th>
+<th>How ModelReplay handles it</th>
+</tr>
+</thead>
+<tbody>
+{rows_html}
+</tbody>
+</table>
+</div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     with st.expander("What kind of CSV files work with ModelReplay?"):
         st.markdown(
@@ -1170,8 +1198,8 @@ def _page_home(theme: str | None = None) -> None:
         return
 
     st.markdown(
-        """
-<div class="mr-cta-band">
+        f"""
+<div class="mr-cta-band {stagger_cls}" style="--mr-sec-idx:3;">
 <h3 class="mr-cta-title">Ready to test your spreadsheet?</h3>
 <p class="mr-cta-sub">Create a local account or sign in to upload a CSV, freeze your baseline model, and inspect recovery results safely.</p>
 </div>
@@ -1192,7 +1220,9 @@ def _show_details(payload):
 def _show_table(frame, *, width, hide_index, raw=False):
     # Preserve numeric sorting and the original values behind the displayed cells.
     formats = {}
-    for name in frame.select_dtypes(include="number"):
+    num_cols = list(frame.select_dtypes(include="number").columns)
+    text_cols = [c for c in frame.columns if c not in num_cols]
+    for name in num_cols:
         if raw:
             formats[name] = decimal_text
         elif pd.api.types.is_integer_dtype(frame[name]):
@@ -1201,7 +1231,21 @@ def _show_table(frame, *, width, hide_index, raw=False):
             formats[name] = "{:,.4f}" if name == "R2" else "{:,.3f}"
         else:
             formats[name] = display_number
-    st.dataframe(frame.style.format(formats, na_rep="—"), width=width, hide_index=hide_index)
+
+    is_dark = _active_theme() == "dark"
+    even_bg = "#1B232D" if is_dark else "#F8FAFC"
+    odd_bg = "#171E26" if is_dark else "#FFFFFF"
+
+    def _stripe_rows(row):
+        bg = even_bg if (row.name % 2 == 1 if isinstance(row.name, int) else False) else odd_bg
+        return [f"background-color: {bg};" for _ in row]
+
+    styled = frame.reset_index(drop=True).style.format(formats, na_rep="—").apply(_stripe_rows, axis=1)
+    if num_cols:
+        styled = styled.set_properties(subset=num_cols, **{"text-align": "right"})
+    if text_cols:
+        styled = styled.set_properties(subset=text_cols, **{"text-align": "left"})
+    st.dataframe(styled, width=width, hide_index=hide_index)
 
 
 def _render_dataset_profiling_panel(
@@ -3707,9 +3751,10 @@ def main() -> None:
 
     _consume_flash()
     if _current_user() is None:
-        if page_changed or home_view_changed:
+        should_anim_home = page_changed or home_view_changed
+        if should_anim_home:
             st.markdown('<div class="mr-page-enter-marker"></div>', unsafe_allow_html=True)
-        _page_home(theme)
+        _page_home(theme, animate_home=should_anim_home)
         if st.session_state.get("_cookie_sync_action") == ("clear", ""):
             _inject_session_cookie_sync("clear", "")
             st.session_state["_cookie_sync_action"] = None
@@ -3719,7 +3764,7 @@ def main() -> None:
         st.markdown('<div class="mr-page-enter-marker"></div>', unsafe_allow_html=True)
 
     if page == "Home":
-        _page_home(theme)
+        _page_home(theme, animate_home=page_changed)
     elif page == "Dataset & Baseline":
         _page_dataset_baseline(theme)
     elif page == "Incident Simulator":

@@ -86,60 +86,66 @@ def render_brand_logo_html(
 THEMES: dict[str, dict[str, str]] = {
     "light": {
         "name": "light",
-        "bg": "#FAF9F6",
+        "bg": "#F8FAFC",
         "surface": "#FFFFFF",
-        "surface_alt": "#F2F1EC",
-        "sidebar_bg": "#F4F3EE",
-        "border": "#E3E1DA",
-        "border_strong": "#C9C6BD",
-        "text": "#1F231E",
-        "text_secondary": "#4B5149",
-        "text_muted": "#6E746B",
-        "accent": "#4E5A4C",
-        "accent_hover": "#3B4539",
-        "accent_btn_text": "#FAF9F6",
-        "accent_soft": "#ECEFE9",
-        "danger": "#914642",
-        "danger_soft": "#F6EAE9",
-        "warn": "#8C6635",
-        "warn_soft": "#F6EFE4",
-        "ok": "#48634B",
-        "ok_soft": "#EAF0EA",
-        "info": "#4F626E",
-        "info_soft": "#EAEFF2",
-        "neutral_series": "#444842",
-        "muted_series": "#A3A89F",
-        "grid": "rgba(31, 35, 30, 0.07)",
-        "shadow": "0 1px 2px rgba(31, 35, 30, 0.04), 0 6px 16px rgba(31, 35, 30, 0.03)",
+        "surface_alt": "#F1F5F9",
+        "sidebar_bg": "#EEF2F6",
+        "table_header": "#E2E8F0",
+        "table_stripe": "#F8FAFC",
+        "border": "#E2E8F0",
+        "border_strong": "#CBD5E1",
+        "text": "#1E293B",
+        "text_secondary": "#334155",
+        "text_muted": "#64748B",
+        "accent": "#1E293B",
+        "accent_hover": "#0F172A",
+        "accent_btn_text": "#FFFFFF",
+        "accent_soft": "#E2E8F0",
+        "chart_accent": "#2B4C7E",
+        "danger": "#B91C1C",
+        "danger_soft": "#FEF2F2",
+        "warn": "#B45309",
+        "warn_soft": "#FFFBEB",
+        "ok": "#166534",
+        "ok_soft": "#F0FDF4",
+        "info": "#1D4ED8",
+        "info_soft": "#EFF6FF",
+        "neutral_series": "#334155",
+        "muted_series": "#94A3B8",
+        "grid": "rgba(30, 41, 59, 0.08)",
+        "shadow": "0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.04)",
         "plotly_template": "plotly_white",
     },
     "dark": {
         "name": "dark",
-        "bg": "#141615",
-        "surface": "#1B1E1C",
-        "surface_alt": "#232724",
-        "sidebar_bg": "#171918",
-        "border": "#2E3330",
-        "border_strong": "#414743",
-        "text": "#EAECE8",
-        "text_secondary": "#BFC4BC",
-        "text_muted": "#8E948B",
-        "accent": "#9AA897",
-        "accent_hover": "#B1BEB0",
-        "accent_btn_text": "#141615",
-        "accent_soft": "#242B24",
-        "danger": "#C9807B",
-        "danger_soft": "#2F1D1C",
-        "warn": "#C7A26B",
-        "warn_soft": "#2D2519",
-        "ok": "#87A88A",
-        "ok_soft": "#1E2B20",
-        "info": "#88A2B2",
-        "info_soft": "#1D272E",
-        "neutral_series": "#D0D4CE",
-        "muted_series": "#6B7169",
-        "grid": "rgba(234, 236, 232, 0.08)",
-        "shadow": "0 1px 3px rgba(0, 0, 0, 0.28), 0 8px 20px rgba(0, 0, 0, 0.16)",
+        "bg": "#0F1419",
+        "surface": "#171E26",
+        "surface_alt": "#1E2732",
+        "sidebar_bg": "#131920",
+        "table_header": "#232E3B",
+        "table_stripe": "#1B232D",
+        "border": "#283340",
+        "border_strong": "#3B4B5E",
+        "text": "#F1F5F9",
+        "text_secondary": "#CBD5E1",
+        "text_muted": "#94A3B8",
+        "accent": "#E2E8F0",
+        "accent_hover": "#FFFFFF",
+        "accent_btn_text": "#0F172A",
+        "accent_soft": "#25303D",
+        "chart_accent": "#6897CC",
+        "danger": "#F87171",
+        "danger_soft": "#31181A",
+        "warn": "#FBBF24",
+        "warn_soft": "#2D2210",
+        "ok": "#4ADE80",
+        "ok_soft": "#14291E",
+        "info": "#60A5FA",
+        "info_soft": "#172538",
+        "neutral_series": "#CBD5E1",
+        "muted_series": "#64748B",
+        "grid": "rgba(241, 245, 249, 0.08)",
+        "shadow": "0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 20px rgba(0, 0, 0, 0.22)",
         "plotly_template": "plotly_dark",
     },
 }
@@ -234,6 +240,18 @@ _SVG_ICON_PATHS: dict[str, str] = {
         '<line x1="5" y1="12" x2="19" y2="12"/>'
         '<polyline points="12 5 19 12 12 19"/>'
     ),
+    "sun": (
+        '<circle cx="12" cy="12" r="4"/>'
+        '<line x1="12" y1="2" x2="12" y2="4"/>'
+        '<line x1="12" y1="20" x2="12" y2="22"/>'
+        '<line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/>'
+        '<line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/>'
+        '<line x1="2" y1="12" x2="4" y2="12"/>'
+        '<line x1="20" y1="12" x2="22" y2="12"/>'
+        '<line x1="6.34" y1="17.66" x2="4.93" y2="19.07"/>'
+        '<line x1="19.07" y1="4.93" x2="17.66" y2="6.34"/>'
+    ),
+    "moon": '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
 }
 
 
@@ -266,6 +284,8 @@ def apply_custom_styles(theme: str = "light") -> None:
         idx: _svg_mask_uri(icon_name)
         for idx, icon_name in enumerate(("home", "database", "zap", "shield", "clock", "folder"), start=1)
     }
+    sun_mask = _svg_mask_uri("sun")
+    moon_mask = _svg_mask_uri("moon")
     st.markdown(
         f"""
 <style>
@@ -276,6 +296,8 @@ def apply_custom_styles(theme: str = "light") -> None:
     --mr-surface: {t['surface']};
     --mr-surface-alt: {t['surface_alt']};
     --mr-sidebar: {t['sidebar_bg']};
+    --mr-table-header: {t['table_header']};
+    --mr-table-stripe: {t['table_stripe']};
     --mr-border: {t['border']};
     --mr-border-strong: {t['border_strong']};
     --mr-text: {t['text']};
@@ -285,6 +307,7 @@ def apply_custom_styles(theme: str = "light") -> None:
     --mr-accent-hover: {t['accent_hover']};
     --mr-accent-btn-text: {t['accent_btn_text']};
     --mr-accent-soft: {t['accent_soft']};
+    --mr-chart-accent: {t['chart_accent']};
     --mr-danger: {t['danger']};
     --mr-danger-soft: {t['danger_soft']};
     --mr-warn: {t['warn']};
@@ -297,28 +320,53 @@ def apply_custom_styles(theme: str = "light") -> None:
 }}
 
 @keyframes mrPageEnter {{
-    from {{ opacity: 0; transform: translateY(6px); }}
+    from {{ opacity: 0; transform: translateY(10px); }}
+    to {{ opacity: 1; transform: translateY(0); }}
+}}
+
+@keyframes mrHeadingReveal {{
+    from {{ opacity: 0; transform: translateY(12px); filter: blur(1.5px); }}
+    to {{ opacity: 1; transform: translateY(0); filter: blur(0); }}
+}}
+
+@keyframes mrSectionStagger {{
+    from {{ opacity: 0; transform: translateY(14px); }}
     to {{ opacity: 1; transform: translateY(0); }}
 }}
 
 @keyframes mrStaggerEnter {{
-    from {{ opacity: 0; transform: translateY(8px); }}
+    from {{ opacity: 0; transform: translateY(10px); }}
     to {{ opacity: 1; transform: translateY(0); }}
 }}
 
+@keyframes mrRowEnter {{
+    from {{ opacity: 0; transform: translateX(-8px); }}
+    to {{ opacity: 1; transform: translateX(0); }}
+}}
+
+@keyframes mrMetricReveal {{
+    from {{ opacity: 0; transform: translateY(8px) scale(0.97); filter: blur(2px); }}
+    to {{ opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }}
+}}
+
 @keyframes mrDetailReveal {{
-    from {{ opacity: 0; transform: translateY(6px); }}
+    from {{ opacity: 0; transform: translateY(10px); }}
     to {{ opacity: 1; transform: translateY(0); }}
 }}
 
 @keyframes mrNavSweep {{
-    from {{ opacity: 0.45; transform: translateX(-4px); }}
+    from {{ opacity: 0.45; transform: translateX(-6px); }}
     to {{ opacity: 1; transform: translateX(0); }}
 }}
 
-@keyframes mrChartReveal {{
-    from {{ opacity: 0; transform: translateY(4px); }}
+@keyframes mrTabEnter {{
+    from {{ opacity: 0; transform: translateY(6px); }}
     to {{ opacity: 1; transform: translateY(0); }}
+}}
+
+@keyframes mrChartReveal {{
+    from {{ opacity: 0; transform: translateY(10px) scale(0.992); }}
+    to {{ opacity: 1; transform: translateY(0) scale(1); }}
 }}
 
 html, body, .stApp {{
@@ -327,6 +375,7 @@ html, body, .stApp {{
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
+    transition: background-color 300ms ease, color 260ms ease;
 }}
 
 /* Remove empty top navigation bar while preserving sidebar toggle */
@@ -343,17 +392,17 @@ header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"],
 header[data-testid="stHeader"] button {{
     pointer-events: auto !important;
     background-color: var(--mr-surface) !important;
-    border: 1px solid var(--mr-border) !important;
+    border: 1px solid var(--mr-border-strong) !important;
     border-radius: 0.5rem !important;
     color: var(--mr-text-secondary) !important;
     box-shadow: var(--mr-shadow) !important;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease !important;
+    transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease !important;
 }}
 
 header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"]:hover,
 header[data-testid="stHeader"] button:hover {{
     background-color: var(--mr-surface-alt) !important;
-    border-color: var(--mr-border-strong) !important;
+    border-color: var(--mr-text-muted) !important;
     color: var(--mr-text) !important;
 }}
 
@@ -367,9 +416,15 @@ header[data-testid="stHeader"] button:hover {{
 
 .main .block-container,
 [data-testid="stMainBlockContainer"] {{
-    padding-top: 1.4rem !important;
-    padding-bottom: 3.5rem !important;
+    padding: 1.65rem 2.15rem 3.75rem 2.15rem !important;
     max-width: 1240px !important;
+}}
+
+@media (max-width: 760px) {{
+    .main .block-container,
+    [data-testid="stMainBlockContainer"] {{
+        padding: 1.25rem 1.15rem 3rem 1.15rem !important;
+    }}
 }}
 
 .mr-page-enter-marker,
@@ -391,11 +446,30 @@ header[data-testid="stHeader"] button:hover {{
 }}
 
 [data-testid="stMainBlockContainer"]:has(.mr-page-enter-marker) {{
-    animation: mrPageEnter 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: mrPageEnter 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}}
+
+[data-testid="stMainBlockContainer"]:has(.mr-page-enter-marker) .mr-page-header,
+.mr-anim-heading {{
+    animation: mrHeadingReveal 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}}
+
+[data-testid="stMainBlockContainer"]:has(.mr-page-enter-marker) div[data-testid="stMetric"],
+[data-testid="stMainBlockContainer"]:has(.mr-detail-enter-marker) .mr-bm-value,
+[data-testid="stMainBlockContainer"]:has(.mr-page-enter-marker) .mr-bm-value,
+[data-testid="stMainBlockContainer"]:has(.mr-page-enter-marker) .mr-report-value,
+[data-testid="stMainBlockContainer"]:has(.mr-page-enter-marker) .mr-split-rows,
+[data-testid="stMainBlockContainer"]:has(.mr-page-enter-marker) .mr-kv-val {{
+    animation: mrMetricReveal 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}}
+
+.mr-anim-stagger {{
+    animation: mrSectionStagger 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--mr-sec-idx, 0) * 65ms);
 }}
 
 [data-testid="stPlotlyChart"] {{
-    animation: mrChartReveal 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: mrChartReveal 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }}
 
 h1, h2, h3, h4, h5, h6 {{
@@ -414,8 +488,8 @@ p, li, span, label, div.stMarkdown {{
 
 hr {{
     border: none !important;
-    border-top: 1px solid var(--mr-border) !important;
-    margin: 1.6rem 0 !important;
+    border-top: 1px solid var(--mr-border-strong) !important;
+    margin: 1.85rem 0 !important;
 }}
 
 code {{
@@ -457,14 +531,16 @@ code {{
     }}
 }}
 
-/* Sidebar & primary navigation */
+/* Sidebar & deliberate separation from main content */
 section[data-testid="stSidebar"] {{
     background-color: var(--mr-sidebar) !important;
-    border-right: 1px solid var(--mr-border) !important;
+    border-right: 1px solid var(--mr-border-strong) !important;
+    box-shadow: 2px 0 10px rgba(15, 23, 42, 0.03);
+    transition: background-color 300ms ease, border-color 280ms ease;
 }}
 
 section[data-testid="stSidebar"] > div:first-child {{
-    padding-top: 0.9rem;
+    padding: 1rem 1rem 1.5rem 1rem;
 }}
 
 section[data-testid="stSidebar"] * {{
@@ -670,9 +746,9 @@ section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid=
 section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"][data-selected="true"],
 section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"]:has(input:checked) {{
     background-color: var(--mr-surface) !important;
-    border-color: var(--mr-border) !important;
+    border-color: var(--mr-border-strong) !important;
     box-shadow: var(--mr-shadow);
-    animation: mrNavSweep 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: mrNavSweep 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }}
 
 section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"][data-selected="true"]::after,
@@ -694,6 +770,171 @@ section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid=
 
 section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"][data-focus-visible="true"],
 section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"]:has(input:focus-visible) {{
+    outline: 2px solid var(--mr-accent) !important;
+    outline-offset: 2px !important;
+}}
+
+/* Custom animated Sun-Moon theme toggle (single native Streamlit control) */
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] {{
+    margin: 0.25rem 0 0.55rem 0 !important;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label {{
+    display: flex !important;
+    flex-direction: row-reverse !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    gap: 0.75rem !important;
+    padding: 0.48rem 0.42rem !important;
+    border-radius: 0.55rem !important;
+    cursor: pointer !important;
+    transition: background-color 180ms ease !important;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label:hover {{
+    background-color: var(--mr-surface-alt) !important;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label [data-testid="stWidgetLabel"] {{
+    margin: 0 !important;
+    padding: 0 !important;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label [data-testid="stWidgetLabel"] p {{
+    font-size: 0.87rem !important;
+    font-weight: 500 !important;
+    color: var(--mr-text-secondary) !important;
+    margin: 0 !important;
+}}
+
+/* Track */
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label > div:first-of-type {{
+    position: relative !important;
+    width: 54px !important;
+    height: 28px !important;
+    flex-shrink: 0 !important;
+    border-radius: 999px !important;
+    padding: 3px !important;
+    margin: 0 !important;
+    background-color: #E2E8F0 !important;
+    border: 1px solid #CBD5E1 !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    align-items: center !important;
+    transition: background-color 340ms cubic-bezier(0.22, 1, 0.36, 1), border-color 320ms ease !important;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label > div:first-of-type::before {{
+    content: "";
+    position: absolute;
+    left: 7px;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    background-color: #94A3B8;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-image: url("{sun_mask}");
+    mask-image: url("{sun_mask}");
+    opacity: 0;
+    transform: translateY(-50%) scale(0.7);
+    transition: opacity 260ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label > div:first-of-type::after {{
+    content: "";
+    position: absolute;
+    right: 7px;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    background-color: #64748B;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-image: url("{moon_mask}");
+    mask-image: url("{moon_mask}");
+    opacity: 0.78;
+    transform: translateY(-50%) scale(1);
+    transition: opacity 260ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}}
+
+/* Sliding circular thumb + active rotating Sun/Moon glyph */
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label > div:first-of-type > div {{
+    position: relative !important;
+    z-index: 2 !important;
+    width: 20px !important;
+    height: 20px !important;
+    border-radius: 50% !important;
+    background-color: #FFFFFF !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.24) !important;
+    transform: translateX(0px) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), background-color 300ms ease !important;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label > div:first-of-type > div::before {{
+    content: "";
+    width: 13px;
+    height: 13px;
+    background-color: #B45309;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-image: url("{sun_mask}");
+    mask-image: url("{sun_mask}");
+    transform: rotate(0deg) scale(1);
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), background-color 280ms ease;
+}}
+
+/* Dark Mode active state */
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label[data-selected="true"] > div:first-of-type,
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label:has(input:checked) > div:first-of-type {{
+    background-color: #1E293B !important;
+    border-color: #475569 !important;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label[data-selected="true"] > div:first-of-type::before,
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label:has(input:checked) > div:first-of-type::before {{
+    opacity: 0.78;
+    transform: translateY(-50%) scale(1);
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label[data-selected="true"] > div:first-of-type::after,
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label:has(input:checked) > div:first-of-type::after {{
+    opacity: 0;
+    transform: translateY(-50%) scale(0.7);
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label[data-selected="true"] > div:first-of-type > div,
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label:has(input:checked) > div:first-of-type > div {{
+    transform: translateX(26px) !important;
+    background-color: #F1F5F9 !important;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label[data-selected="true"] > div:first-of-type > div::before,
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label:has(input:checked) > div:first-of-type > div::before {{
+    background-color: #1E293B;
+    -webkit-mask-image: url("{moon_mask}");
+    mask-image: url("{moon_mask}");
+    transform: rotate(360deg) scale(1);
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label[data-focus-visible="true"] > div:first-of-type,
+div[data-testid="stVerticalBlock"][class*="st-key-mr_theme_switch"] [data-testid="stCheckbox"] label:has(input:focus-visible) > div:first-of-type {{
     outline: 2px solid var(--mr-accent) !important;
     outline-offset: 2px !important;
 }}
@@ -894,40 +1135,150 @@ div[data-testid="stAlert"] {{
     color: var(--mr-text) !important;
 }}
 
-div[data-testid="stDataFrame"],
-div[data-testid="stTable"] {{
-    border: 1px solid var(--mr-border) !important;
-    border-radius: 0.6rem !important;
+div[data-testid="stDataFrame"] {{
+    --gdg-bg-cell: var(--mr-surface);
+    --gdg-bg-cell-medium: var(--mr-table-stripe);
+    --gdg-bg-header: var(--mr-table-header);
+    --gdg-bg-header-hovered: var(--mr-surface-alt);
+    --gdg-bg-header-has-focus: var(--mr-surface-alt);
+    --gdg-text-dark: var(--mr-text);
+    --gdg-text-medium: var(--mr-text-secondary);
+    --gdg-text-light: var(--mr-text-muted);
+    --gdg-text-header: var(--mr-text);
+    --gdg-border-color: var(--mr-border);
+    --gdg-horizontal-border-color: var(--mr-border);
+    --gdg-header-bottom-border-color: var(--mr-border-strong);
+    --gdg-accent-color: var(--mr-accent);
+    --gdg-accent-light: var(--mr-accent-soft);
+    border: 1px solid var(--mr-border-strong) !important;
+    border-radius: 0.65rem !important;
     overflow: hidden;
     background-color: var(--mr-surface) !important;
+    box-shadow: var(--mr-shadow);
 }}
 
-div[data-testid="stTable"] table {{
+div[data-testid="stTable"],
+.mr-table-wrap {{
+    border: 1px solid var(--mr-border-strong) !important;
+    border-radius: 0.65rem !important;
+    overflow-x: auto;
+    background-color: var(--mr-surface) !important;
+    box-shadow: var(--mr-shadow);
+    margin: 0.65rem 0 1.35rem 0;
+}}
+
+div[data-testid="stTable"] table,
+.mr-data-table {{
+    width: 100%;
+    border-collapse: collapse;
     background-color: var(--mr-surface) !important;
     color: var(--mr-text) !important;
+    font-size: 0.89rem;
 }}
 
-div[data-testid="stTable"] th {{
-    background-color: var(--mr-surface-alt) !important;
+div[data-testid="stTable"] thead th,
+.mr-data-table thead th {{
+    text-align: left;
+    padding: 0.78rem 1rem !important;
+    background-color: var(--mr-table-header) !important;
     color: var(--mr-text) !important;
-    border-bottom: 1px solid var(--mr-border) !important;
+    font-weight: 600 !important;
+    font-size: 0.83rem !important;
+    letter-spacing: 0.01em;
+    border-bottom: 1.5px solid var(--mr-border-strong) !important;
 }}
 
-div[data-testid="stTable"] td {{
-    background-color: var(--mr-surface) !important;
+div[data-testid="stTable"] thead th:not(:last-child),
+.mr-data-table thead th:not(:last-child) {{
+    border-right: 1px solid var(--mr-border-strong) !important;
+}}
+
+div[data-testid="stTable"] tbody td,
+.mr-data-table tbody td {{
+    padding: 0.78rem 1rem !important;
     color: var(--mr-text-secondary) !important;
     border-bottom: 1px solid var(--mr-border) !important;
+    line-height: 1.55;
+    vertical-align: top;
+}}
+
+div[data-testid="stTable"] tbody td:not(:last-child),
+.mr-data-table tbody td:not(:last-child) {{
+    border-right: 1px solid var(--mr-border) !important;
+}}
+
+div[data-testid="stTable"] tbody tr:nth-child(odd) td,
+.mr-data-table tbody tr:nth-child(odd) td {{
+    background-color: var(--mr-surface) !important;
+}}
+
+div[data-testid="stTable"] tbody tr:nth-child(even) td,
+.mr-data-table tbody tr:nth-child(even) td {{
+    background-color: var(--mr-table-stripe) !important;
+}}
+
+div[data-testid="stTable"] tbody tr:last-child td,
+.mr-data-table tbody tr:last-child td {{
+    border-bottom: none !important;
+}}
+
+.mr-data-table tbody td:first-child {{
+    font-weight: 600;
+    color: var(--mr-text) !important;
+}}
+
+.mr-data-table.is-entering tbody tr {{
+    animation: mrRowEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}}
+
+.mr-data-table.is-entering tbody tr:nth-child(1) {{ animation-delay: 40ms; }}
+.mr-data-table.is-entering tbody tr:nth-child(2) {{ animation-delay: 95ms; }}
+.mr-data-table.is-entering tbody tr:nth-child(3) {{ animation-delay: 150ms; }}
+.mr-data-table.is-entering tbody tr:nth-child(4) {{ animation-delay: 205ms; }}
+
+/* Tabs: distinct active vs inactive states + bottom divider + panel reveal */
+div[data-baseweb="tab-list"] {{
+    gap: 0.35rem !important;
+    border-bottom: 1.5px solid var(--mr-border-strong) !important;
+    margin-bottom: 0.9rem !important;
+    padding-bottom: 0 !important;
 }}
 
 button[data-baseweb="tab"] {{
-    color: var(--mr-text-secondary) !important;
-    border-radius: 0.4rem 0.4rem 0 0 !important;
-    transition: color 150ms ease, background-color 150ms ease;
+    color: var(--mr-text-muted) !important;
+    background-color: transparent !important;
+    padding: 0.62rem 1rem !important;
+    border-radius: 0.48rem 0.48rem 0 0 !important;
+    border-bottom: 2.5px solid transparent !important;
+    font-weight: 500 !important;
+    transition: color 170ms ease, background-color 170ms ease, border-color 200ms ease !important;
+}}
+
+button[data-baseweb="tab"]:hover {{
+    color: var(--mr-text) !important;
+    background-color: var(--mr-surface-alt) !important;
 }}
 
 button[data-baseweb="tab"][aria-selected="true"] {{
-    color: var(--mr-accent) !important;
+    color: var(--mr-text) !important;
+    background-color: var(--mr-surface) !important;
+    border-bottom: 2.5px solid var(--mr-accent) !important;
     font-weight: 600 !important;
+}}
+
+div[data-baseweb="tab-highlight"] {{
+    background-color: var(--mr-accent) !important;
+    height: 2.5px !important;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}}
+
+div[data-baseweb="tab-border"] {{
+    background-color: var(--mr-border-strong) !important;
+}}
+
+div[data-baseweb="tab-panel"] {{
+    padding-top: 0.65rem !important;
+    animation: mrTabEnter 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }}
 
 div[data-testid="stProgress"] > div > div > div > div {{
@@ -935,59 +1286,66 @@ div[data-testid="stProgress"] > div > div > div > div {{
 }}
 
 /* Landing page & dedicated authentication view */
+.mr-landing-header-rule {{
+    border-top: 1px solid var(--mr-border-strong);
+    margin: 0.85rem 0 0.25rem 0;
+}}
+
 .mr-landing-hero {{
     display: grid;
     grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.92fr);
-    gap: 2.25rem;
+    gap: 2.35rem;
     align-items: center;
-    padding: 1.5rem 0 1.25rem 0;
+    padding: 1.65rem 0 1.45rem 0;
 }}
 
 .mr-hero-kicker {{
-    font-size: 0.82rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
     font-weight: 500;
     color: var(--mr-text-muted);
-    margin: 0 0 0.55rem 0;
+    margin: 0 0 0.6rem 0;
 }}
 
 .mr-hero-title {{
     margin: 0;
-    font-size: clamp(1.85rem, 2.8vw, 2.45rem);
+    font-size: clamp(1.9rem, 2.9vw, 2.55rem);
     font-weight: 600;
-    line-height: 1.18;
+    line-height: 1.16;
     letter-spacing: -0.025em;
     color: var(--mr-text);
 }}
 
 .mr-hero-lead {{
-    margin: 0.9rem 0 0 0;
-    font-size: 1.02rem;
-    line-height: 1.62;
+    margin: 0.95rem 0 0 0;
+    font-size: 1.03rem;
+    line-height: 1.65;
     color: var(--mr-text-secondary);
     max-width: 58ch;
 }}
 
 .mr-hero-panel {{
     background-color: var(--mr-surface);
-    border: 1px solid var(--mr-border);
+    border: 1px solid var(--mr-border-strong);
     border-radius: 0.75rem;
-    padding: 1.25rem 1.35rem;
+    padding: 1.3rem 1.4rem;
     box-shadow: var(--mr-shadow);
+    transition: background-color 280ms ease, border-color 280ms ease;
 }}
 
 .mr-hero-panel-head {{
-    font-size: 0.84rem;
+    font-size: 0.85rem;
     font-weight: 600;
     color: var(--mr-text);
     padding-bottom: 0.72rem;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.8rem;
     border-bottom: 1px solid var(--mr-border);
 }}
 
 .mr-hero-panel-list {{
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.8rem;
 }}
 
 .mr-hero-panel-item {{
@@ -1006,44 +1364,44 @@ div[data-testid="stProgress"] > div > div > div > div {{
 }}
 
 .mr-hero-panel-label {{
-    font-size: 0.88rem;
+    font-size: 0.89rem;
     font-weight: 600;
     color: var(--mr-text);
     line-height: 1.35;
 }}
 
 .mr-hero-panel-note {{
-    font-size: 0.82rem;
+    font-size: 0.83rem;
     color: var(--mr-text-muted);
-    line-height: 1.45;
-    margin-top: 0.12rem;
+    line-height: 1.48;
+    margin-top: 0.14rem;
 }}
 
 .mr-pillars-grid {{
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1.35rem;
-    margin: 1.35rem 0 1.6rem 0;
+    gap: 1.45rem;
+    margin: 2rem 0 2.15rem 0;
 }}
 
 .mr-pillar-item {{
-    padding-top: 0.9rem;
-    border-top: 1px solid var(--mr-border);
+    padding-top: 0.95rem;
+    border-top: 1.5px solid var(--mr-border-strong);
 }}
 
 .mr-pillar-head {{
     display: flex;
     align-items: center;
     gap: 0.48rem;
-    font-size: 0.92rem;
+    font-size: 0.94rem;
     font-weight: 600;
     color: var(--mr-text);
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.4rem;
 }}
 
 .mr-pillar-desc {{
-    font-size: 0.85rem;
-    line-height: 1.52;
+    font-size: 0.86rem;
+    line-height: 1.55;
     color: var(--mr-text-secondary);
     margin: 0;
 }}
@@ -1051,24 +1409,40 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-safety-grid {{
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.5rem;
-    padding: 1.15rem 1.35rem;
+    gap: 1.75rem;
+    padding: 1.35rem 1.5rem;
     background-color: var(--mr-surface-alt);
+    border: 1px solid var(--mr-border-strong);
     border-radius: 0.75rem;
-    margin: 0.5rem 0 1.75rem 0;
+    margin: 0.75rem 0 2.25rem 0;
+    transition: background-color 280ms ease, border-color 280ms ease;
+}}
+
+.mr-safety-item:first-child {{
+    padding-right: 1rem;
+    border-right: 1px solid var(--mr-border-strong);
+}}
+
+@media (max-width: 640px) {{
+    .mr-safety-item:first-child {{
+        padding-right: 0;
+        padding-bottom: 1rem;
+        border-right: none;
+        border-bottom: 1px solid var(--mr-border-strong);
+    }}
 }}
 
 .mr-safety-item h4 {{
-    margin: 0 0 0.35rem 0;
-    font-size: 0.94rem;
+    margin: 0 0 0.4rem 0;
+    font-size: 0.96rem;
     font-weight: 600;
     color: var(--mr-text);
 }}
 
 .mr-safety-item p {{
     margin: 0;
-    font-size: 0.87rem;
-    line-height: 1.55;
+    font-size: 0.88rem;
+    line-height: 1.58;
     color: var(--mr-text-secondary);
 }}
 
@@ -1076,13 +1450,14 @@ div[data-testid="stProgress"] > div > div > div > div {{
 .mr-wf-rail {{
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 0.65rem;
+    gap: 0.75rem;
     position: relative;
-    margin: 0.75rem 0 1.5rem 0;
-    padding: 0.85rem 1rem;
+    margin: 0.85rem 0 1.65rem 0;
+    padding: 0.95rem 1.1rem;
     background-color: var(--mr-surface);
-    border: 1px solid var(--mr-border);
+    border: 1px solid var(--mr-border-strong);
     border-radius: 0.72rem;
+    box-shadow: var(--mr-shadow);
 }}
 
 .mr-wf-rail-node {{
@@ -1090,7 +1465,18 @@ div[data-testid="stProgress"] > div > div > div > div {{
     flex-direction: column;
     gap: 0.2rem;
     position: relative;
-    padding-right: 0.5rem;
+    padding-right: 0.65rem;
+    border-right: 1px solid var(--mr-border);
+}}
+
+.mr-wf-rail-node:last-child {{
+    border-right: none;
+    padding-right: 0;
+}}
+
+.mr-wf-rail-node.is-entering {{
+    animation: mrRowEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--mr-idx, 0) * 45ms);
 }}
 
 .mr-wf-rail-num {{
@@ -1838,34 +2224,53 @@ div[data-testid="stProgress"] > div > div > div > div {{
 
 .mr-gen-table-wrap {{
     overflow-x: auto;
-    border-radius: 0.58rem;
-    border: 1px solid var(--mr-border);
+    border-radius: 0.65rem;
+    border: 1px solid var(--mr-border-strong);
     background-color: var(--mr-surface);
+    box-shadow: var(--mr-shadow);
 }}
 
 .mr-gen-table {{
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.85rem;
+    font-size: 0.87rem;
 }}
 
 .mr-gen-table th {{
     text-align: left;
-    padding: 0.62rem 0.78rem;
-    background-color: var(--mr-surface-alt);
+    padding: 0.72rem 0.92rem;
+    background-color: var(--mr-table-header);
     color: var(--mr-text);
     font-weight: 600;
-    border-bottom: 1px solid var(--mr-border);
+    border-bottom: 1.5px solid var(--mr-border-strong);
+}}
+
+.mr-gen-table th:not(:first-child),
+.mr-gen-table td:not(:first-child) {{
+    text-align: right;
+}}
+
+.mr-gen-table th:not(:last-child),
+.mr-gen-table td:not(:last-child) {{
+    border-right: 1px solid var(--mr-border);
 }}
 
 .mr-gen-table td {{
-    padding: 0.58rem 0.78rem;
+    padding: 0.68rem 0.92rem;
     color: var(--mr-text-secondary);
     border-bottom: 1px solid var(--mr-border);
     font-variant-numeric: tabular-nums;
 }}
 
-.mr-gen-table tr:last-child td {{
+.mr-gen-table tbody tr:nth-child(odd) td {{
+    background-color: var(--mr-surface);
+}}
+
+.mr-gen-table tbody tr:nth-child(even) td {{
+    background-color: var(--mr-table-stripe);
+}}
+
+.mr-gen-table tbody tr:last-child td {{
     border-bottom: none;
 }}
 
@@ -3965,7 +4370,7 @@ def plot_split_timeline(split_metadata: dict[str, Any], theme: str = "light") ->
 
     fig = go.Figure()
     split_specs = [
-        ("Train (60%)", counts["train"], ranges.get("train", ["", ""]), t["accent"]),
+        ("Train (60%)", counts["train"], ranges.get("train", ["", ""]), t["chart_accent"]),
         ("Validation (20%)", counts["validation"], ranges.get("validation", ["", ""]), t["info"]),
         ("Held-Out Test (20%)", counts["test"], ranges.get("test", ["", ""]), t["warn"]),
     ]
@@ -4011,7 +4416,7 @@ def plot_feature_distribution_explorer(
         go.Histogram(
             x=vals,
             nbinsx=32,
-            marker_color=t["accent"],
+            marker_color=t["chart_accent"],
             opacity=0.82,
             name=feature_name,
         )
@@ -4062,7 +4467,7 @@ def plot_predicted_vs_actual(
             mode="markers",
             name="Observations",
             customdata=obs_customdata,
-            marker=dict(color=t["accent"], size=7, opacity=0.72, line=dict(width=0.5, color=t["surface"])),
+            marker=dict(color=t["chart_accent"], size=7, opacity=0.72, line=dict(width=0.5, color=t["surface"])),
             hovertemplate=(
                 "<b>Observation #%{customdata[0]}</b><br>"
                 f"Actual: %{{x:,.2f}} {safe_unit}<br>"
@@ -4102,7 +4507,7 @@ def plot_generalization_comparison(
     t = get_theme_tokens(theme)
     safe_unit = html.escape(str(target_unit or "units").strip() or "units")
     split_defs = [
-        ("train", "Training", t["accent"]),
+        ("train", "Training", t["chart_accent"]),
         ("validation", "Validation", t["info"]),
         ("test", "Held-Out Test", t["warn"]),
     ]
@@ -4136,7 +4541,7 @@ def plot_generalization_comparison(
             x=labels,
             y=maes,
             name="MAE",
-            marker_color=t["accent"],
+            marker_color=t["chart_accent"],
             text=[display_number(v) for v in maes],
             textposition="outside",
             cliponaxis=False,
@@ -4301,7 +4706,7 @@ def plot_feature_importances(importances: list[dict[str, Any]], theme: str = "li
             y=[r["feature"] for r in ordered],
             orientation="h",
             customdata=ranks,
-            marker_color=t["accent"],
+            marker_color=t["chart_accent"],
             text=[f"{p:.1f}%" for p in pcts],
             textposition="outside",
             cliponaxis=False,
@@ -4363,7 +4768,7 @@ def plot_anomaly_gauge(
         go.Bar(
             x=["Training", "Test copy"],
             y=[baseline_rate * 100.0 if baseline_rate is not None else None, anomaly_rate * 100.0],
-            marker_color=[t["neutral_series"], t["danger"] if baseline_rate is not None and anomaly_rate > baseline_rate * 2.5 else t["accent"]],
+            marker_color=[t["neutral_series"], t["danger"] if baseline_rate is not None and anomaly_rate > baseline_rate * 2.5 else t["chart_accent"]],
             text=[f"{baseline_rate:.1%}" if baseline_rate is not None else "", f"{anomaly_rate:.1%}"],
             textposition="outside",
         )
@@ -4412,7 +4817,7 @@ def plot_distribution_comparison(
     if repaired_series is not None:
         rep_vals = pd.to_numeric(repaired_series, errors="coerce").dropna()
         fig.add_trace(
-            go.Box(x=rep_vals, name=repaired_label, marker_color=t["accent"], boxmean=True, showlegend=False),
+            go.Box(x=rep_vals, name=repaired_label, marker_color=t["chart_accent"], boxmean=True, showlegend=False),
             row=1,
             col=1,
         )
@@ -4430,7 +4835,7 @@ def plot_distribution_comparison(
     if repaired_series is not None:
         rep_vals = pd.to_numeric(repaired_series, errors="coerce").dropna()
         fig.add_trace(
-            go.Histogram(x=rep_vals, name=repaired_label, marker_color=t["accent"], opacity=0.65, nbinsx=35),
+            go.Histogram(x=rep_vals, name=repaired_label, marker_color=t["chart_accent"], opacity=0.65, nbinsx=35),
             row=2,
             col=1,
         )
@@ -4483,7 +4888,7 @@ def plot_prediction_shift_scatter(
                 y=r_arr,
                 mode="markers",
                 name=repaired_label,
-                marker=dict(color=t["accent"], size=7, opacity=0.72),
+                marker=dict(color=t["chart_accent"], size=7, opacity=0.72),
                 hovertemplate="Original prediction: %{x:,.2f}<br>Repaired Pred: %{y:,.2f}<extra></extra>",
             )
         )
@@ -4529,7 +4934,7 @@ def plot_metric_comparison(
         maes.append(m.get("mae"))
         rmses.append(m.get("rmse"))
         if cand.get("recommended"):
-            colors_mae.append(t["accent"])
+            colors_mae.append(t["chart_accent"])
         elif cand.get("status") in ("rejected_harmful", "rejected_constraint"):
             colors_mae.append(t["warn"])
         else:
@@ -4600,7 +5005,7 @@ def plot_recovery_waterfall(
             textposition="outside",
             connector=dict(line=dict(color=t["border_strong"])),
             increasing=dict(marker=dict(color=t["danger"])),
-            decreasing=dict(marker=dict(color=t["accent"])),
+            decreasing=dict(marker=dict(color=t["chart_accent"])),
             totals=dict(marker=dict(color=t["neutral_series"])),
         )
     )
@@ -4639,7 +5044,7 @@ def plot_history_trends(runs: list[dict[str, Any]], theme: str = "light") -> go.
         go.Scatter(x=x_labels, y=corr_y, mode="lines+markers", name="Test copy MAE", line=dict(color=t["danger"], width=2.5))
     )
     fig.add_trace(
-        go.Scatter(x=x_labels, y=rep_y, mode="lines+markers", name="Suggested fix MAE", line=dict(color=t["accent"], width=2.5))
+        go.Scatter(x=x_labels, y=rep_y, mode="lines+markers", name="Suggested fix MAE", line=dict(color=t["chart_accent"], width=2.5))
     )
     fig.update_layout(
         title="Average error by experiment",
