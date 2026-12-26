@@ -225,6 +225,12 @@ header[data-testid="stHeader"] {{
     border-bottom: 1px solid var(--mr-border);
 }}
 
+[data-testid="stAppDeployButton"],
+[data-testid="stMainMenu"],
+#MainMenu {{
+    display: none !important;
+}}
+
 .main .block-container,
 [data-testid="stMainBlockContainer"] {{
     padding-top: 1.75rem;
