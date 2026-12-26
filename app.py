@@ -90,6 +90,7 @@ from modelreplay.ui import (
     build_incident_details_cards_html,
     build_incident_impact_html,
     build_manual_review_warnings_html,
+    build_profile_dataset_entry_html,
     build_profile_dataset_meta_html,
     build_recovery_comparison_html,
     build_recovery_scale_html,
@@ -159,6 +160,7 @@ def _init_session_state() -> None:
         "_session_restore_attempted": False,
         "_cookie_sync_action": None,
         "home_view": "landing",
+        "last_home_view": "landing",
         "auth_mode_choice": "Log In",
         "nav_page": "Home",
         "last_nav_page": "Home",
@@ -172,6 +174,7 @@ def _init_session_state() -> None:
         "dataset_source_label": None,
         "active_dataset_id": None,
         "profile_detail_dataset_id": None,
+        "last_profile_detail_id": None,
         "profile_detail_run_id": None,
         "splits": None,
         "baseline_artifact": None,
@@ -3525,10 +3528,10 @@ def _render_dataset_detail_page(
             _show_details(chosen_run)
 
 
-def _page_profile(theme: str) -> None:
+def _page_profile(theme: str, *, animate_library: bool = False) -> None:
     user = _current_user()
     if user is None:
-        _page_home()
+        _page_home(theme)
         return
     uid = str(user["user_id"])
 
@@ -3552,24 +3555,9 @@ def _page_profile(theme: str) -> None:
             st.rerun()
         return
 
-    detail_id = st.session_state.get("profile_detail_dataset_id")
-    if detail_id:
-        selected_record = get_uploaded_dataset(str(detail_id), db_path=DB_PATH, user_id=uid)
-        if selected_record is not None:
-            _render_dataset_detail_page(
-                selected_record,
-                uid=uid,
-                theme=theme,
-                all_datasets=datasets,
-                all_runs=runs,
-            )
-            return
-        st.session_state["profile_detail_dataset_id"] = None
-        st.session_state["profile_detail_run_id"] = None
-
     render_page_header(
         "Profile — Your saved files",
-        "Choose a file to see what was checked, what the model learned and how each test turned out.",
+        "Select any dataset below to inspect its checks, saved baseline model, and six-step workflow.",
         "folder",
     )
 
@@ -3577,12 +3565,15 @@ def _page_profile(theme: str) -> None:
     safe_handle = html.escape(str(user["username"]))
     safe_email = html.escape(str(user.get("email") or "Not provided"))
     joined = readable_date(user.get("created_at")).split(",")[0]
-    acc_left, acc_right = st.columns([3, 1])
+    acc_left, acc_right = st.columns([4.4, 1.0], vertical_alignment="center")
     with acc_left:
         st.markdown(
             f"""
-<div class="mr-auth-banner" style="margin-bottom:0.75rem;">
-<strong>{safe_name}</strong> (<code>@{safe_handle}</code>) · Email: {safe_email} · Member since: {joined}
+<div class="mr-profile-head-bar" style="margin-bottom:0;">
+<div class="mr-profile-ident">
+<span class="mr-profile-ident-name">{safe_name} <span class="mr-mono-chip">@{safe_handle}</span></span>
+<span class="mr-profile-ident-meta">Email: {safe_email} · Member since {joined}</span>
+</div>
 </div>
             """,
             unsafe_allow_html=True,
@@ -3592,16 +3583,37 @@ def _page_profile(theme: str) -> None:
             _logout_user()
 
     if not datasets:
+        st.session_state["profile_detail_dataset_id"] = None
+        st.session_state["last_profile_detail_id"] = None
         st.info(
             "Your Profile is empty right now. Check and save a CSV file on **Dataset & Baseline** and it will appear here."
         )
         st.button("Go to Dataset & Baseline", type="primary", on_click=_navigate_to, args=("Dataset & Baseline",))
         return
 
-    render_section_title("Uploaded & Validated Datasets", "database")
-    st.caption("Open a file to review all six steps, download the original CSV or continue working.")
+    detail_id = st.session_state.get("profile_detail_dataset_id")
+    selected_record = (
+        get_uploaded_dataset(str(detail_id), db_path=DB_PATH, user_id=uid)
+        if detail_id
+        else None
+    )
+    if detail_id and selected_record is None:
+        st.session_state["profile_detail_dataset_id"] = None
+        st.session_state["profile_detail_run_id"] = None
+        detail_id = None
 
-    for ds in datasets:
+    count_label = f"{len(datasets)} dataset{'s' if len(datasets) != 1 else ''}"
+    st.markdown(
+        f"""
+<div class="mr-ds-library-head">
+<span class="mr-ds-library-title">{svg_icon("database", size=17)}<span>Dataset Library</span></span>
+<span class="mr-ds-library-sub">{count_label} saved privately in your account</span>
+</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    for idx, ds in enumerate(datasets):
         matching_art = _find_matching_baseline(
             ds["dataset_id"],
             ds["dataset_hash"],
@@ -3612,31 +3624,56 @@ def _page_profile(theme: str) -> None:
             strict_dataset_dir=True,
         )
         has_baseline = matching_art is not None
-        val_status = str((ds.get("validation_summary") or {}).get("status") or "Validated")
+        raw_val_status = (ds.get("validation_summary") or {}).get("status")
+        val_status = str(raw_val_status).strip() if raw_val_status else None
         ds_runs = filter_runs_for_dataset(
             ds,
             runs,
             model_hash=matching_art.model_hash if matching_art is not None else None,
             all_user_datasets=datasets,
         )
+        is_selected = selected_record is not None and str(selected_record["dataset_id"]) == str(ds["dataset_id"])
 
-        col_name, col_meta = st.columns([2.1, 3.9])
-        with col_name:
+        with st.container(key=f"mr_ds_entry_{ds['dataset_id']}"):
+            st.markdown(
+                build_profile_dataset_entry_html(
+                    file_name=str(ds.get("file_name") or ""),
+                    uploaded_at=ds.get("uploaded_at"),
+                    validation_status=val_status,
+                    has_baseline=has_baseline,
+                    experiment_count=len(ds_runs),
+                    is_selected=is_selected,
+                    index=idx,
+                    animate_enter=animate_library,
+                ),
+                unsafe_allow_html=True,
+            )
             if st.button(ds["file_name"], key=f"profile_open_{ds['dataset_id']}", width="stretch"):
                 st.session_state["profile_detail_dataset_id"] = ds["dataset_id"]
                 st.session_state["profile_detail_run_id"] = None
                 st.session_state["confirm_delete_profile_id"] = None
                 st.rerun()
-        with col_meta:
-            st.markdown(
-                build_profile_dataset_meta_html(
-                    ds["uploaded_at"],
-                    validation_status=val_status,
-                    has_baseline=has_baseline,
-                    experiment_count=len(ds_runs),
-                ),
-                unsafe_allow_html=True,
-            )
+
+    if selected_record is None:
+        st.session_state["last_profile_detail_id"] = None
+        st.caption("Select any dataset above to view its validation checks, baseline performance, and six-step workflow.")
+        return
+
+    prev_detail_id = st.session_state.get("last_profile_detail_id")
+    animate_detail = str(selected_record["dataset_id"]) != str(prev_detail_id or "")
+    st.session_state["last_profile_detail_id"] = str(selected_record["dataset_id"])
+
+    st.divider()
+    with st.container(key=f"mr_detail_panel_{selected_record['dataset_id']}"):
+        if animate_detail:
+            st.markdown('<div class="mr-detail-enter-marker"></div>', unsafe_allow_html=True)
+        _render_dataset_detail_page(
+            selected_record,
+            uid=uid,
+            theme=theme,
+            all_datasets=datasets,
+            all_runs=runs,
+        )
 
 
 def main() -> None:
@@ -3654,20 +3691,32 @@ def main() -> None:
 
     page = _render_sidebar(theme)
     prev_page = st.session_state.get("last_nav_page")
-    if page != prev_page:
+    page_changed = page != prev_page
+    if page_changed:
         if prev_page == "Profile" and page != "Profile":
             st.session_state["profile_detail_dataset_id"] = None
+            st.session_state["last_profile_detail_id"] = None
             st.session_state["profile_detail_run_id"] = None
             st.session_state["confirm_delete_profile_id"] = None
         st.session_state["last_nav_page"] = page
 
+    cur_home_view = st.session_state.get("home_view", "landing")
+    home_view_changed = cur_home_view != st.session_state.get("last_home_view")
+    if home_view_changed:
+        st.session_state["last_home_view"] = cur_home_view
+
     _consume_flash()
     if _current_user() is None:
+        if page_changed or home_view_changed:
+            st.markdown('<div class="mr-page-enter-marker"></div>', unsafe_allow_html=True)
         _page_home(theme)
         if st.session_state.get("_cookie_sync_action") == ("clear", ""):
             _inject_session_cookie_sync("clear", "")
             st.session_state["_cookie_sync_action"] = None
         return
+
+    if page_changed:
+        st.markdown('<div class="mr-page-enter-marker"></div>', unsafe_allow_html=True)
 
     if page == "Home":
         _page_home(theme)
@@ -3680,7 +3729,7 @@ def main() -> None:
     elif page == "Experiment History":
         _page_experiment_history(theme)
     elif page == "Profile":
-        _page_profile(theme)
+        _page_profile(theme, animate_library=page_changed)
 
     raw_tok = st.session_state.get("auth_session_token")
     if raw_tok:

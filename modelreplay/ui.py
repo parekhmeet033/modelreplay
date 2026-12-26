@@ -224,6 +224,16 @@ _SVG_ICON_PATHS: dict[str, str] = {
         '<polyline points="2 17 12 22 22 17"/>'
         '<polyline points="2 12 12 17 22 12"/>'
     ),
+    "file": (
+        '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>'
+        '<polyline points="14 2 14 8 20 8"/>'
+        '<line x1="8" y1="13" x2="16" y2="13"/>'
+        '<line x1="8" y1="17" x2="13" y2="17"/>'
+    ),
+    "arrow-right": (
+        '<line x1="5" y1="12" x2="19" y2="12"/>'
+        '<polyline points="12 5 19 12 12 19"/>'
+    ),
 }
 
 
@@ -287,8 +297,23 @@ def apply_custom_styles(theme: str = "light") -> None:
 }}
 
 @keyframes mrPageEnter {{
-    from {{ opacity: 0; transform: translateY(5px); }}
+    from {{ opacity: 0; transform: translateY(6px); }}
     to {{ opacity: 1; transform: translateY(0); }}
+}}
+
+@keyframes mrStaggerEnter {{
+    from {{ opacity: 0; transform: translateY(8px); }}
+    to {{ opacity: 1; transform: translateY(0); }}
+}}
+
+@keyframes mrDetailReveal {{
+    from {{ opacity: 0; transform: translateY(6px); }}
+    to {{ opacity: 1; transform: translateY(0); }}
+}}
+
+@keyframes mrNavSweep {{
+    from {{ opacity: 0.45; transform: translateX(-4px); }}
+    to {{ opacity: 1; transform: translateX(0); }}
 }}
 
 @keyframes mrChartReveal {{
@@ -345,7 +370,28 @@ header[data-testid="stHeader"] button:hover {{
     padding-top: 1.4rem !important;
     padding-bottom: 3.5rem !important;
     max-width: 1240px !important;
-    animation: mrPageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}}
+
+.mr-page-enter-marker,
+.mr-detail-enter-marker {{
+    display: block;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}}
+
+[data-testid="stElementContainer"]:has(.mr-page-enter-marker),
+[data-testid="stElementContainer"]:has(.mr-detail-enter-marker) {{
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+}}
+
+[data-testid="stMainBlockContainer"]:has(.mr-page-enter-marker) {{
+    animation: mrPageEnter 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }}
 
 [data-testid="stPlotlyChart"] {{
@@ -502,39 +548,49 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button:
     padding: 0 !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] {{
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
+/* Sidebar navigation (Streamlit React Aria stRadioGroup + stRadioOption) */
+section[data-testid="stSidebar"] [data-testid="stRadio"] {{
+    width: 100% !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label {{
-    position: relative;
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] {{
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.24rem !important;
+    width: 100% !important;
+    min-height: 0 !important;
+}}
+
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div {{
+    width: 100% !important;
+}}
+
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"] {{
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    padding: 0.52rem 0.78rem 0.52rem 0.92rem !important;
+    margin: 0 !important;
+    border-radius: 0.55rem !important;
+    border: 1px solid transparent !important;
+    cursor: pointer !important;
+    transition: background-color 170ms ease, border-color 170ms ease, box-shadow 170ms ease !important;
+}}
+
+/* Hide the redundant circular radio-button dot while preserving hidden <input> accessibility */
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"] > div > div:first-child {{
+    display: none !important;
+}}
+
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"] > div {{
     display: flex !important;
     align-items: center !important;
-    gap: 0.65rem;
-    min-height: 36px;
-    padding: 0.42rem 0.75rem 0.42rem 0.82rem !important;
-    margin: 0 !important;
-    border-radius: 0.5rem;
-    border: 1px solid transparent;
-    cursor: pointer;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    gap: 0.68rem !important;
+    width: 100% !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label > div:first-child {{
-    position: absolute !important;
-    width: 1px !important;
-    height: 1px !important;
-    padding: 0 !important;
-    margin: -1px !important;
-    overflow: hidden !important;
-    clip: rect(0, 0, 0, 0) !important;
-    white-space: nowrap !important;
-    border: 0 !important;
-}}
-
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label::before {{
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"] > div::before {{
     content: "";
     width: 16px;
     height: 16px;
@@ -546,126 +602,153 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button:
     mask-position: center;
     -webkit-mask-size: contain;
     mask-size: contain;
-    transition: background-color 150ms ease;
+    transition: background-color 170ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }}
 
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(1)::before {{
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(1) label[data-testid="stRadioOption"] > div::before {{
     -webkit-mask-image: url("{nav_masks[1]}");
     mask-image: url("{nav_masks[1]}");
 }}
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(2)::before {{
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(2) label[data-testid="stRadioOption"] > div::before {{
     -webkit-mask-image: url("{nav_masks[2]}");
     mask-image: url("{nav_masks[2]}");
 }}
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(3)::before {{
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(3) label[data-testid="stRadioOption"] > div::before {{
     -webkit-mask-image: url("{nav_masks[3]}");
     mask-image: url("{nav_masks[3]}");
 }}
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(4)::before {{
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(4) label[data-testid="stRadioOption"] > div::before {{
     -webkit-mask-image: url("{nav_masks[4]}");
     mask-image: url("{nav_masks[4]}");
 }}
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(5)::before {{
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(5) label[data-testid="stRadioOption"] > div::before {{
     -webkit-mask-image: url("{nav_masks[5]}");
     mask-image: url("{nav_masks[5]}");
 }}
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:nth-of-type(6)::before {{
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div:nth-child(6) label[data-testid="stRadioOption"] > div::before {{
     -webkit-mask-image: url("{nav_masks[6]}");
     mask-image: url("{nav_masks[6]}");
 }}
 
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label p {{
-    font-size: 0.875rem !important;
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"] p {{
+    font-size: 0.885rem !important;
     font-weight: 500 !important;
     color: var(--mr-text-secondary) !important;
     line-height: 1.3 !important;
     margin: 0 !important;
+    transition: color 160ms ease !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:hover {{
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"]:hover {{
     background-color: var(--mr-surface-alt) !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:hover p {{
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"]:hover > div::before {{
+    background-color: var(--mr-text) !important;
+}}
+
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"]:hover p {{
     color: var(--mr-text) !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked) {{
-    background-color: var(--mr-surface) !important;
-    border-color: var(--mr-border) !important;
-}}
-
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked)::after {{
+/* Subtle animated active-page indicator */
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"]::after {{
     content: "";
     position: absolute;
-    left: 0.2rem;
-    top: 0.45rem;
-    bottom: 0.45rem;
-    width: 2.5px;
+    left: 0.24rem;
+    top: 0.42rem;
+    bottom: 0.42rem;
+    width: 3px;
     border-radius: 999px;
     background-color: var(--mr-accent);
+    opacity: 0;
+    transform: scaleY(0.25);
+    transform-origin: center;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked)::before {{
-    background-color: var(--mr-accent);
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"][data-selected="true"],
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"]:has(input:checked) {{
+    background-color: var(--mr-surface) !important;
+    border-color: var(--mr-border) !important;
+    box-shadow: var(--mr-shadow);
+    animation: mrNavSweep 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }}
 
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked) p {{
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"][data-selected="true"]::after,
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"]:has(input:checked)::after {{
+    opacity: 1;
+    transform: scaleY(1);
+}}
+
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"][data-selected="true"] > div::before,
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"]:has(input:checked) > div::before {{
+    background-color: var(--mr-accent) !important;
+}}
+
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"][data-selected="true"] p,
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"]:has(input:checked) p {{
     color: var(--mr-text) !important;
     font-weight: 600 !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-sidebar-nav-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:focus-visible) {{
-    outline: 2px solid var(--mr-accent);
-    outline-offset: 2px;
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"][data-focus-visible="true"],
+section[data-testid="stSidebar"] [data-testid="stRadioGroup"] label[data-testid="stRadioOption"]:has(input:focus-visible) {{
+    outline: 2px solid var(--mr-accent) !important;
+    outline-offset: 2px !important;
 }}
 
 /* Segmented auth mode control */
-[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] {{
+[data-testid="stRadioGroup"][aria-label="Authentication mode"] {{
     display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.3rem;
-    padding: 0.28rem;
-    background-color: var(--mr-surface-alt);
-    border: 1px solid var(--mr-border);
-    border-radius: 0.6rem;
-    margin-bottom: 0.6rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.3rem !important;
+    width: 100% !important;
+    padding: 0.28rem !important;
+    background-color: var(--mr-surface-alt) !important;
+    border: 1px solid var(--mr-border) !important;
+    border-radius: 0.62rem !important;
+    margin-bottom: 0.65rem !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label {{
+[data-testid="stRadioGroup"][aria-label="Authentication mode"] > div {{
+    width: 100% !important;
+}}
+
+[data-testid="stRadioGroup"][aria-label="Authentication mode"] label[data-testid="stRadioOption"] {{
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
+    width: 100% !important;
     margin: 0 !important;
     padding: 0.48rem 0.75rem !important;
-    border-radius: 0.42rem;
-    border: 1px solid transparent;
-    cursor: pointer;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    border-radius: 0.44rem !important;
+    border: 1px solid transparent !important;
+    cursor: pointer !important;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label > div:first-child {{
-    position: absolute !important;
-    width: 1px !important;
-    height: 1px !important;
-    overflow: hidden !important;
-    clip: rect(0, 0, 0, 0) !important;
+[data-testid="stRadioGroup"][aria-label="Authentication mode"] label[data-testid="stRadioOption"] > div > div:first-child {{
+    display: none !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label p {{
+[data-testid="stRadioGroup"][aria-label="Authentication mode"] label[data-testid="stRadioOption"] p {{
     font-size: 0.88rem !important;
     font-weight: 500 !important;
     color: var(--mr-text-secondary) !important;
     margin: 0 !important;
+    text-align: center !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked) {{
+[data-testid="stRadioGroup"][aria-label="Authentication mode"] label[data-testid="stRadioOption"][data-selected="true"],
+[data-testid="stRadioGroup"][aria-label="Authentication mode"] label[data-testid="stRadioOption"]:has(input:checked) {{
     background-color: var(--mr-surface) !important;
     border-color: var(--mr-border) !important;
-    box-shadow: var(--mr-shadow);
+    box-shadow: var(--mr-shadow) !important;
 }}
 
-[data-testid="stElementContainer"]:has(.mr-auth-mode-marker) + [data-testid="stElementContainer"] div[role="radiogroup"] label:has(input:checked) p {{
+[data-testid="stRadioGroup"][aria-label="Authentication mode"] label[data-testid="stRadioOption"][data-selected="true"] p,
+[data-testid="stRadioGroup"][aria-label="Authentication mode"] label[data-testid="stRadioOption"]:has(input:checked) p {{
     color: var(--mr-text) !important;
     font-weight: 600 !important;
 }}
@@ -1877,7 +1960,265 @@ div[data-testid="stProgress"] > div > div > div > div {{
     margin-bottom: 0;
 }}
 
-/* Profile & Saved Reports */
+/* Profile Dataset Library & Saved Reports */
+.mr-profile-head-bar {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.85rem 1.05rem;
+    background-color: var(--mr-surface);
+    border: 1px solid var(--mr-border);
+    border-radius: 0.68rem;
+    margin-bottom: 1.25rem;
+}}
+
+.mr-profile-ident {{
+    display: flex;
+    flex-direction: column;
+    gap: 0.16rem;
+}}
+
+.mr-profile-ident-name {{
+    font-size: 0.98rem;
+    font-weight: 600;
+    color: var(--mr-text);
+}}
+
+.mr-profile-ident-meta {{
+    font-size: 0.83rem;
+    color: var(--mr-text-muted);
+}}
+
+.mr-ds-library-head {{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-bottom: 0.55rem;
+    margin-bottom: 0.35rem;
+    border-bottom: 1px solid var(--mr-border-strong);
+}}
+
+.mr-ds-library-title {{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.08rem;
+    font-weight: 600;
+    color: var(--mr-text);
+}}
+
+.mr-ds-library-sub {{
+    font-size: 0.83rem;
+    color: var(--mr-text-muted);
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_ds_entry_"] {{
+    position: relative !important;
+    gap: 0 !important;
+    margin: 0 !important;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_ds_entry_"] > div[data-testid="stElementContainer"]:first-child {{
+    margin: 0 !important;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_ds_entry_"] > div[data-testid="stElementContainer"]:has(button) {{
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    z-index: 4 !important;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_ds_entry_"] [data-testid="stButton"],
+div[data-testid="stVerticalBlock"][class*="st-key-mr_ds_entry_"] [data-testid="stButton"] button {{
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 100% !important;
+    opacity: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    cursor: pointer !important;
+}}
+
+.mr-ds-entry {{
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.95rem;
+    padding: 0.95rem 1.05rem;
+    border-bottom: 1px solid var(--mr-border);
+    border-left: 3px solid transparent;
+    border-radius: 0.45rem;
+    transition: background-color 160ms ease, border-color 180ms ease;
+}}
+
+.mr-ds-entry.is-entering {{
+    animation: mrStaggerEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--mr-idx, 0) * 45ms);
+}}
+
+.mr-ds-entry.is-selected {{
+    background-color: var(--mr-surface);
+    border-color: var(--mr-border);
+    border-left-color: var(--mr-accent);
+    box-shadow: var(--mr-shadow);
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_ds_entry_"]:has(button:hover) .mr-ds-entry {{
+    background-color: var(--mr-surface-alt);
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_ds_entry_"]:has(button:hover) .mr-ds-entry.is-selected {{
+    background-color: var(--mr-surface);
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_ds_entry_"]:has(button:focus-visible) .mr-ds-entry {{
+    outline: 2px solid var(--mr-accent);
+    outline-offset: 2px;
+}}
+
+.mr-ds-icon {{
+    width: 36px;
+    height: 36px;
+    border-radius: 0.5rem;
+    background-color: var(--mr-surface-alt);
+    border: 1px solid var(--mr-border);
+    color: var(--mr-text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+    transition: color 160ms ease, background-color 160ms ease;
+}}
+
+.mr-ds-entry.is-selected .mr-ds-icon {{
+    background-color: var(--mr-accent-soft);
+    color: var(--mr-accent);
+}}
+
+.mr-ds-body {{
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+}}
+
+.mr-ds-head {{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.85rem;
+}}
+
+.mr-ds-name {{
+    font-size: 1.04rem;
+    font-weight: 600;
+    color: var(--mr-text);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}}
+
+.mr-ds-action {{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--mr-text-muted);
+    flex-shrink: 0;
+}}
+
+.mr-ds-entry.is-selected .mr-ds-action {{
+    color: var(--mr-accent);
+    font-weight: 600;
+}}
+
+.mr-ds-meta {{
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.65rem;
+    font-size: 0.82rem;
+    color: var(--mr-text-secondary);
+}}
+
+.mr-ds-date {{
+    color: var(--mr-text-muted);
+    font-variant-numeric: tabular-nums;
+}}
+
+.mr-ds-sep {{
+    color: var(--mr-border-strong);
+    user-select: none;
+}}
+
+.mr-ds-chip {{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    font-size: 0.77rem;
+    font-weight: 500;
+    padding: 0.14rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--mr-border);
+    background-color: var(--mr-surface);
+    color: var(--mr-text-secondary);
+    line-height: 1.3;
+}}
+
+.mr-ds-chip.is-ok {{
+    background-color: var(--mr-ok-soft);
+    color: var(--mr-ok);
+}}
+
+.mr-ds-chip.is-warn {{
+    background-color: var(--mr-warn-soft);
+    color: var(--mr-warn);
+}}
+
+.mr-ds-chip.is-info {{
+    background-color: var(--mr-info-soft);
+    color: var(--mr-info);
+}}
+
+.mr-ds-chip-dot {{
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: currentColor;
+    flex-shrink: 0;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_detail_panel"] {{
+    margin-top: 0.25rem;
+}}
+
+div[data-testid="stVerticalBlock"][class*="st-key-mr_detail_panel"]:has(.mr-detail-enter-marker) {{
+    animation: mrDetailReveal 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}}
+
+@media (max-width: 640px) {{
+    .mr-ds-entry {{
+        padding: 0.85rem 0.78rem;
+        gap: 0.7rem;
+    }}
+    .mr-ds-icon {{
+        width: 32px;
+        height: 32px;
+    }}
+}}
+
 .mr-profile-meta-row {{
     background-color: var(--mr-surface);
     border: 1px solid var(--mr-border);
@@ -2367,6 +2708,86 @@ def render_section_title(title: str, icon_name: str) -> None:
     st.markdown(
         f'<div class="mr-section-title">{svg_icon(icon_name, size=17)}<span>{title}</span></div>',
         unsafe_allow_html=True,
+    )
+
+
+def build_profile_dataset_entry_html(
+    *,
+    file_name: str,
+    uploaded_at: str | None,
+    validation_status: str | None,
+    has_baseline: bool,
+    experiment_count: int | None,
+    is_selected: bool = False,
+    index: int = 0,
+    animate_enter: bool = False,
+) -> str:
+    """Build a cohesive selectable Profile dataset library entry from real saved metadata."""
+    safe_name = html.escape(str(file_name or "Untitled dataset.csv").strip() or "Untitled dataset.csv")
+    raw_date = str(uploaded_at or "").strip()
+    date_txt = readable_date(raw_date) if raw_date else "Date unavailable"
+    if date_txt == "Date unavailable":
+        date_display = "Upload date unavailable"
+    else:
+        date_display = f"Uploaded {html.escape(date_txt)}"
+
+    raw_val = str(validation_status or "").strip()
+    if raw_val:
+        val_label = html.escape(plain(raw_val) if "_" in raw_val else raw_val.title())
+        val_cls = "is-ok" if raw_val.casefold() in ("validated", "valid", "passed", "ok") else "is-warn"
+    else:
+        val_label = "Validation pending"
+        val_cls = "is-warn"
+
+    if has_baseline:
+        base_label = "Saved baseline ready"
+        base_cls = "is-ok"
+    else:
+        base_label = "Baseline not trained"
+        base_cls = "is-warn"
+
+    if experiment_count is None:
+        exp_label = "Experiments unavailable"
+        exp_cls = ""
+    else:
+        cnt = max(int(experiment_count), 0)
+        if cnt > 0:
+            exp_label = f"{cnt} experiment{'s' if cnt != 1 else ''}"
+            exp_cls = "is-info"
+        else:
+            exp_label = "No experiments yet"
+            exp_cls = ""
+
+    entry_classes = ["mr-ds-entry"]
+    if is_selected:
+        entry_classes.append("is-selected")
+    if animate_enter:
+        entry_classes.append("is-entering")
+
+    action_html = (
+        '<span class="mr-ds-action">Viewing workflow</span>'
+        if is_selected
+        else f'<span class="mr-ds-action">Open workflow {svg_icon("arrow-right", size=14)}</span>'
+    )
+    stagger_idx = min(max(int(index), 0), 6)
+
+    return (
+        f'<div class="{" ".join(entry_classes)}" style="--mr-idx:{stagger_idx};">'
+        f'<div class="mr-ds-icon">{svg_icon("file", size=18)}</div>'
+        '<div class="mr-ds-body">'
+        '<div class="mr-ds-head">'
+        f'<span class="mr-ds-name">{safe_name}</span>'
+        f'{action_html}'
+        "</div>"
+        '<div class="mr-ds-meta">'
+        f'<span class="mr-ds-date">{date_display}</span>'
+        '<span class="mr-ds-sep" aria-hidden="true">·</span>'
+        f'<span class="mr-ds-chip {val_cls}"><span class="mr-ds-chip-dot"></span>{val_label}</span>'
+        f'<span class="mr-ds-chip {base_cls}"><span class="mr-ds-chip-dot"></span>{base_label}</span>'
+        f'<span class="mr-ds-chip {exp_cls}">{exp_label}</span>'
+        "</div>"
+        "</div>"
+        "</div>"
     )
 
 
